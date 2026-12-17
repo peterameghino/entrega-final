@@ -1,0 +1,101 @@
+{
+ "job_id": "7858efac0e6f475cb9afb843868ca0ee",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T13:17:41.552Z",
+ "actualizado_en": "2026-12-04T13:18:56.619Z",
+ "solicitud": {
+  "pregunta": "¿Qué pasos conviene seguir ahora para ese mismo incidente, con referencias?",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-guardia"
+ },
+ "worker": null,
+ "conversacion": {
+  "id": "capstone-guardia",
+  "turno": 2,
+  "anterior": "1c98c274bcf2448aa064b8378abf16ef",
+  "contexto": "Contexto de la conversación (turno anterior, solo como referencia): pregunta «Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.»; resultado: limite; incidentes consultados: INC-1042, INC-1038."
+ },
+ "resultado": {
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el supervisor cerró la consulta sin un diagnóstico aprobado.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, dns-coredns-fallas.md#0, cicd-pipeline-failures.md#0, postgres-conexiones-agotadas.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (dejando)\n- validación: hipótesis 2: «El endpoint /health/ready de checkout-api devuelve 503 mientras config-sync perm» afirma una causa como hecho; redactarla como probable",
+  "diagnostico": {
+   "tipo": "evidencia_insuficiente",
+   "causa": "cierre_del_supervisor",
+   "motivo": "el supervisor cerró la consulta sin un diagnóstico aprobado (La investigación v1 recopiló 8 elementos (2 incidentes y 6 fragmentos de runbooks), pero el diagnóstico fue rechazado 4 veces por afirmar transiciones sin evidencia literal y por redactar hipótesis como hechos. Se alcanzó el máximo de análisis (3/3) sin lograr validación, y los fragmentos disponibles (similitud 0.30–0.66) no proporcionan evidencia suficiente sobre el flujo de cambios en config-s",
+   "fuentes": [],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 1,
+   "diagnostico_version": 3,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 2.0,
+  "ejecucion_ms": 75065.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 75067.0,
+  "llamadas_llm": 17,
+  "tokens_entrada": 103524,
+  "tokens_salida": 6854,
+  "costo_estimado_usd": 0.137794,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "40da0c2ada26-1-0bdf9a",
+    "inicio": "2026-12-04T13:17:41.554Z",
+    "fin": "2026-12-04T13:18:56.619Z",
+    "duracion_ms": 75065.0,
+    "trace_id": "3fe9db3438f29165b3ccc2a74559a9bf",
+    "llamadas_llm": 17,
+    "llamadas_por_agente": {
+     "supervisor": 5,
+     "investigador": 4,
+     "analista": 8
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 103524,
+    "tokens_salida": 6854,
+    "costo_estimado_usd": 0.137794
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T13:17:41.552Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T13:17:41.554Z",
+   "detalle": "40da0c2ada26-1-0bdf9a"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T13:18:56.619Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

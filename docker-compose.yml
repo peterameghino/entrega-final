@@ -1,0 +1,101 @@
+# DevOps Agent: API + worker + Redis + Phoenix, todo local. Un solo comando levanta el sistema completo:
+#   docker compose up -d --build     # API en http://127.0.0.1:8000/docs, Phoenix en http://127.0.0.1:6006
+# La primera vez, el servicio `ingesta` arma el índice de runbooks (descarga el modelo de embeddings) y el worker
+# arranca cuando termina; en los arranques siguientes la ingesta no cambia nada y termina en segundos.
+# Los puertos se publican solo en 127.0.0.1 (API_PORT, PHOENIX_PORT y REDIS_PORT los cambian si están ocupados).
+# La imagen de la API, la ingesta y el worker es una sola, construida por el servicio api (DEVOPS_AGENT_IMAGE la
+# renombra); ingesta y worker no la descargan de ningún registro (pull_policy: never).
+# Las claves del LLM llegan solo al worker (env_file).
+name: devops-agent
+
+services:
+  redis:
+    image: redis:8.2  # Redis 8 incluye JSON y Query Engine, que necesita el checkpointer de LangGraph
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  phoenix:
+    image: arizephoenix/phoenix:version-22.1.0
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ENABLE_AUTH: "false"  # local: puerto publicado solo en 127.0.0.1
+    ports: ["127.0.0.1:${PHOENIX_PORT:-6006}:6006"]
+    volumes: ["phoenix_data:/mnt/data"]
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: ${DEVOPS_AGENT_IMAGE:-devops-agent:m8}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  ingesta:  # tarea de una sola vez: indexa data/ en ChromaDB (idempotente) y termina
+    image: ${DEVOPS_AGENT_IMAGE:-devops-agent:m8}
+    pull_policy: never  # imagen local, construida por el servicio api
+    command: ["python", "ingestar.py"]
+    environment:
+      TIKTOKEN_CACHE_DIR: /data/fastembed/tiktoken  # tabla de tokens del chunking, cacheada con el modelo
+    volumes:
+      - fastembed_cache:/data/fastembed
+      - chroma_index:/app/chroma_db
+    restart: "no"
+
+  worker:
+    image: ${DEVOPS_AGENT_IMAGE:-devops-agent:m8}
+    pull_policy: never
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - path: ${DEVOPS_AGENT_ENV_FILE:-.env}  # LLM_PROVIDER, LLM_MODEL y la clave del proveedor
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
+      PHOENIX_PROJECT_NAME: ${PHOENIX_PROJECT_NAME:-devops-agent}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2048}
+      RAG_MODE: ${RAG_MODE:-semantico}  # semantico (ChromaDB) | hibrido (ChromaDB + BM25 sobre el mismo índice)
+    volumes:
+      - fastembed_cache:/data/fastembed
+      - chroma_index:/app/chroma_db
+    depends_on:
+      redis: {condition: service_healthy}
+      phoenix: {condition: service_started}
+      ingesta: {condition: service_completed_successfully}
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  workspace:  # interfaz web opcional (Agentic Workspace): solo arranca con `docker compose --profile ui up -d --build`
+    profiles: ["ui"]
+    build: ./frontend
+    image: ${DEVOPS_AGENT_UI_IMAGE:-devops-agent-ui:local}
+    environment:
+      DEVOPS_AGENT_API: http://api:8000  # el navegador nunca habla con la API directamente: pasa por este proxy
+      WORKSPACE_ALLOWED_API_HOSTS: api
+      WORKSPACE_HOST: 0.0.0.0  # dentro del contenedor; en el host el puerto se publica solo en 127.0.0.1
+    ports: ["127.0.0.1:${UI_PORT:-5180}:5180"]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  phoenix_data:
+  fastembed_cache:
+  chroma_index:

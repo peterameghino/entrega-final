@@ -1,0 +1,106 @@
+{
+ "job_id": "e189945d54c34f38bc51b10f48dbc013",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:26:39.831Z",
+ "actualizado_en": "2026-12-04T15:27:33.902Z",
+ "solicitud": {
+  "pregunta": "¿Qué pasos conviene seguir ahora para ese mismo incidente, con referencias?",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-calidad-2"
+ },
+ "worker": null,
+ "ejecucion": "908f3d127c4b-1-369006/bd1fbc382aa64fd5a263fa27b5c09c89",
+ "conversacion": {
+  "id": "capstone-calidad-2",
+  "turno": 2,
+  "anterior": "140303ba42074f1bb471fdfba9394484",
+  "contexto": "Contexto de la conversación (turno anterior, solo como referencia): pregunta «Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.»; resultado: validada; incidentes consultados: INC-1042, INC-1038."
+ },
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]; «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]; «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]. Hipótesis principal, no confirmada (confianza alta): Es probable que tras el cambio del vault kv-checkout-demo a RBAC, la identidad administrada de config-sync probablemente no pueda leer los secretos porque el rol Reader no autoriza lectura de valores secretos en ese modelo de permisos, solo visualización de metadatos del recurso. [INC-1038] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0] (2) Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0] (3) Restaurar la dependencia; la readiness debe fallar mientras la dependencia no responda. [aks-readiness-probe.md#0]\n\n## Hechos\n- «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n- «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Es probable que tras el cambio del vault kv-checkout-demo a RBAC, la identidad administrada de config-sync probablemente no pueda leer los secretos porque el rol Reader no autoriza lectura de valores secretos en ese modelo de permisos, solo visualización de metadatos del recurso. [INC-1038] [keyvault-acceso-denegado.md#0]\n- Hipótesis no confirmada (confianza alta): Tras la imposibilidad de leer secretos desde el vault, config-sync probablemente no complete su arranque y sus consumidores como checkout-api probablemente queden sin la configuración requerida. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n- Hipótesis no confirmada (confianza alta): Tras la falta de configuración de config-sync, el endpoint /health/ready de checkout-api probablemente devuelva 503 porque falla la verificación de la dependencia, y el Service probablemente no tenga endpoints disponibles porque sus réplicas no pasan la readiness probe. [INC-1042] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0]\n2. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0]\n3. Verificar los recursos: revisar `kubectl top pod` y los límites de CPU del contenedor si el arranque es lento. [aks-readiness-probe.md#0]\n4. Restaurar la dependencia; la readiness debe fallar mientras la dependencia no responda. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- No se confirma si ya se intentó asignar el rol correcto ni cuándo se propagaría completamente la asignación.\n- No se especifica el object-id exacto de la identidad administrada de config-sync para ejecutar la asignación de rol.\n- No se confirma si hay otras dependencias de config-sync más allá del acceso al vault que puedan estar afectadas.\n- No se tiene evidencia de cambios recientes en la configuración de las readiness probes de checkout-api que pudieran estar contribuyendo al problema.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "keyvault-acceso-denegado.md#0",
+    "aks-readiness-probe.md#0"
+   ],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 1,
+   "diagnostico_version": 2,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 2.0,
+  "ejecucion_ms": 54069.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 54071.0,
+  "llamadas_llm": 12,
+  "tokens_entrada": 61873,
+  "tokens_salida": 5076,
+  "costo_estimado_usd": 0.087253,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "908f3d127c4b-1-369006",
+    "inicio": "2026-12-04T15:26:39.833Z",
+    "fin": "2026-12-04T15:27:33.902Z",
+    "duracion_ms": 54069.0,
+    "trace_id": "b8b41427f17fe6578348b949d59fdc96",
+    "llamadas_llm": 12,
+    "llamadas_por_agente": {
+     "supervisor": 4,
+     "investigador": 3,
+     "analista": 4,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 61873,
+    "tokens_salida": 5076,
+    "costo_estimado_usd": 0.087253
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:26:39.831Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:26:39.833Z",
+   "detalle": "908f3d127c4b-1-369006"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:27:33.902Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "job_id": "b32ee341795d46c1a1a6bda401de8616",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T16:15:46.415Z",
+ "actualizado_en": "2026-12-04T16:17:03.178Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": null
+ },
+ "worker": null,
+ "ejecucion": "bdd54be0ca73-1-0249fd/f0848ef6556749618280c21da4ed7e02",
+ "conversacion": null,
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]; «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]; «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]. Hipótesis principal, no confirmada (confianza alta): Es probable que config-sync no pueda leer secretos del vault kv-checkout-demo porque tras el cambio a modelo RBAC, su identidad administrada solo tiene el rol Reader, que no permite acceder a valores de secretos. Sin acceso a secretos, config-sync no completa arranque. checkout-api depende de config-sync, por lo que es probable que /health/ready devuelva 503 mientras config-sync permanezca indisponible. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>` [keyvault-acceso-denegado.md#0] (2) Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar [keyvault-acceso-denegado.md#0] (3) El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base [aks-readiness-probe.md#0]\n\n## Hechos\n- «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Es probable que config-sync no pueda leer secretos del vault kv-checkout-demo porque tras el cambio a modelo RBAC, su identidad administrada solo tiene el rol Reader, que no permite acceder a valores de secretos. Sin acceso a secretos, config-sync no completa arranque. checkout-api depende de config-sync, por lo que es probable que /health/ready devuelva 503 mientras config-sync permanezca indisponible. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>` [keyvault-acceso-denegado.md#0]\n2. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar [keyvault-acceso-denegado.md#0]\n3. El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base [aks-readiness-probe.md#0]\n\n## Limitaciones\n- No se dispone del object-id (oid) de la identidad administrada de config-sync para ejecutar el comando de asignación de rol.\n- No se dispone del scope exacto (id del vault) para confirmar el comando completo.\n- No se confirma si el vault tiene firewall habilitado que pueda estar bloqueando llamadas adicionales.\n- No se dispone de logs posteriores a confirmar que config-sync accede a secretos tras la corrección.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "keyvault-acceso-denegado.md#0",
+    "aks-readiness-probe.md#0"
+   ],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 1,
+   "diagnostico_version": 1,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 49443.0,
+  "ejecucion_ms": 27320.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 76763.0,
+  "llamadas_llm": 6,
+  "tokens_entrada": 35048,
+  "tokens_salida": 2752,
+  "costo_estimado_usd": 0.048808,
+  "segmentos": [
+   {
+    "fase": "recuperacion",
+    "worker": "bdd54be0ca73-1-0249fd",
+    "inicio": "2026-12-04T16:16:35.858Z",
+    "fin": "2026-12-04T16:17:03.178Z",
+    "duracion_ms": 27320.0,
+    "trace_id": "719e1a809346c1669f972caeda3ef358",
+    "llamadas_llm": 6,
+    "llamadas_por_agente": {
+     "analista": 4,
+     "supervisor": 1,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 35048,
+    "tokens_salida": 2752,
+    "costo_estimado_usd": 0.048808
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T16:15:46.415Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T16:15:46.416Z",
+   "detalle": "bdd54be0ca73-1-a29176"
+  },
+  {
+   "estado": "FAILED",
+   "en": "2026-12-04T16:16:34.854Z",
+   "detalle": "WorkerInterrumpido"
+  },
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T16:16:35.857Z",
+   "detalle": "recuperación desde el checkpoint tras WorkerInterrumpido"
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T16:16:35.858Z",
+   "detalle": "bdd54be0ca73-1-0249fd"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T16:17:03.178Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

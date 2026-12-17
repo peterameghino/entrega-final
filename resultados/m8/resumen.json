@@ -1,0 +1,269 @@
+{
+ "descripcion": "Cinco ejecuciones de extremo a extremo con el proveedor REAL (claude-haiku-4-5-20251001), contra el stack local de docker compose (proyecto aislado), con LLM_MAX_RETRIES=0 y entradas sintéticas del corpus de incidentes. Trazas en el Phoenix local, proyecto devops-agent-m8.",
+ "fecha_utc": "2026-12-04",
+ "modelo": "claude-haiku-4-5-20251001",
+ "corridas": [
+  {
+   "escenario": "r1_conversacion_turno1",
+   "descripcion": "Turno 1 de la conversación capstone-guardia (INC-1042), búsqueda semántica",
+   "job_id": "1c98c274bcf2448aa064b8378abf16ef",
+   "estado": "DONE",
+   "diagnostico": "limite",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 21,
+   "costo_estimado_usd": 0.147533,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "7507cf15ea5f3304c49c06697bd27889",
+     "llamadas_llm": 21,
+     "tokens_entrada": 105793,
+     "tokens_salida": 8348,
+     "costo_estimado_usd": 0.147533,
+     "phoenix": {
+      "spans": 265,
+      "llm_spans": 21,
+      "tokens_prompt": 105793,
+      "tokens_completion": 8348,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r2_conversacion_turno2",
+   "descripcion": "Turno 2: seguimiento sin id de incidente; recibe el contexto determinista del turno 1",
+   "job_id": "7858efac0e6f475cb9afb843868ca0ee",
+   "estado": "DONE",
+   "diagnostico": "evidencia_insuficiente",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 17,
+   "costo_estimado_usd": 0.137794,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "3fe9db3438f29165b3ccc2a74559a9bf",
+     "llamadas_llm": 17,
+     "tokens_entrada": 103524,
+     "tokens_salida": 6854,
+     "costo_estimado_usd": 0.137794,
+     "phoenix": {
+      "spans": 220,
+      "llm_spans": 17,
+      "tokens_prompt": 103524,
+      "tokens_completion": 6854,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r3_hitl_final",
+   "descripcion": "Acción crítica (reiniciar_despliegue sobre INC-1051): pausa, reinicio de api y worker durante la espera, aprobación y reanudación",
+   "job_id": "57e71eb563ad4d428bfd6f743f87ee1f",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "accion": "ejecutada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "WAITING_APPROVAL",
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 10,
+   "costo_estimado_usd": 0.049638,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "d77d7b903eaf5db01b82b0edb1507c96",
+     "llamadas_llm": 10,
+     "tokens_entrada": 34288,
+     "tokens_salida": 3070,
+     "costo_estimado_usd": 0.049638,
+     "phoenix": {
+      "spans": 130,
+      "llm_spans": 10,
+      "tokens_prompt": 34288,
+      "tokens_completion": 3070,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    },
+    {
+     "fase": "reanudacion",
+     "trace_id": "4a53190bc39b320db673412e7b1c6e51",
+     "llamadas_llm": 0,
+     "tokens_entrada": 0,
+     "tokens_salida": 0,
+     "costo_estimado_usd": 0.0,
+     "phoenix": {
+      "spans": 5,
+      "llm_spans": 0,
+      "tokens_prompt": 0,
+      "tokens_completion": 0,
+      "llm_errores": 0,
+      "modo_rag": [],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r4_recuperada",
+   "descripcion": "Worker terminado con SIGKILL a mitad del diagnóstico (INC-1042); FAILED WorkerInterrumpido y POST /resume",
+   "job_id": "23bf3ee5b02a4ad9841ce51a61c37774",
+   "estado": "DONE",
+   "diagnostico": "evidencia_insuficiente",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "FAILED",
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 16,
+   "costo_estimado_usd": 0.148731,
+   "segmentos": [
+    {
+     "fase": "recuperacion",
+     "trace_id": "8c060da3dc98c012663dedfa55562132",
+     "llamadas_llm": 16,
+     "tokens_entrada": 106246,
+     "tokens_salida": 8497,
+     "costo_estimado_usd": 0.148731,
+     "phoenix": {
+      "spans": 208,
+      "llm_spans": 16,
+      "tokens_prompt": 106246,
+      "tokens_completion": 8497,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r5_hibrido",
+   "descripcion": "Investigación de INC-1038 con RAG_MODE=hibrido (ChromaDB + BM25 sobre el mismo índice)",
+   "job_id": "bc07b635e38d4945b087ffa9531659bf",
+   "estado": "DONE",
+   "diagnostico": "evidencia_insuficiente",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 16,
+   "costo_estimado_usd": 0.11252,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "a5e23224b277f05916d39c74a0257f52",
+     "llamadas_llm": 16,
+     "tokens_entrada": 75890,
+     "tokens_salida": 7326,
+     "costo_estimado_usd": 0.11252,
+     "phoenix": {
+      "spans": 211,
+      "llm_spans": 16,
+      "tokens_prompt": 75890,
+      "tokens_completion": 7326,
+      "llm_errores": 0,
+      "modo_rag": [
+       "hibrido"
+      ],
+      "origenes_hibridos": {
+       "ambas": 2,
+       "semantica": 2,
+       "lexica": 2
+      }
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  }
+ ],
+ "segmento_sin_registro": {
+  "corrida": "r4_recuperada",
+  "trace_id": "10394a8ba1e7e7b9342ec4139dbbd891",
+  "motivo": "el worker murió (SIGKILL) antes de guardar el segmento; la raíz de la traza nunca se cerró y Phoenix conserva los spans hijos exportados antes de la caída",
+  "llm_spans": 7,
+  "tokens_prompt": 24096,
+  "tokens_completion": 1984,
+  "costo_estimado_usd": 0.034016,
+  "secuencia": "supervisor -> investigador (ronda 1) -> supervisor -> investigador (ronda 2, interrumpida)",
+  "recuperacion": "la traza de recuperación empieza en el investigador (no repite el primer supervisor) y el cierre cita la investigación v2"
+ },
+ "costo_total_estimado_usd": 0.630232,
+ "notas": [
+  "Las corridas r1 a r3 se ejecutaron antes de agregar `procedencia_cifras` al contexto de aprobación; su valor para r3 se recalcula abajo con el mismo texto y el runbook consultado (determinista, sin llamadas).",
+  "La corrida r4 se ejecutó antes de corregir que el registro recuperado conservaba el `error` de la interrupción (r4_recuperada.json lo muestra); la corrección y su prueba de regresión son posteriores.",
+  "Desenlaces de dominio reales: 1 diagnóstico validado (r3), 3 evidencia_insuficiente y 1 limite; el validador del Módulo 6 rechazó diagnósticos por hipótesis redactadas como hechos o transiciones sin evidencia literal."
+ ],
+ "procedencia_cifras_r3_recalculada": [
+  {
+   "cifra": "1",
+   "origen": "runbook",
+   "detalle": "postgres-conexiones-agotadas.md#0"
+  },
+  {
+   "cifra": "2",
+   "origen": "runbook",
+   "detalle": "postgres-conexiones-agotadas.md#0"
+  },
+  {
+   "cifra": "3",
+   "origen": "runbook",
+   "detalle": "postgres-conexiones-agotadas.md#0"
+  },
+  {
+   "cifra": "10",
+   "origen": "runbook",
+   "detalle": "postgres-conexiones-agotadas.md#0"
+  },
+  {
+   "cifra": "200",
+   "origen": "runbook",
+   "detalle": "postgres-conexiones-agotadas.md#0"
+  },
+  {
+   "cifra": "240",
+   "origen": "producto",
+   "detalle": "12 x 20"
+  }
+ ]
+}

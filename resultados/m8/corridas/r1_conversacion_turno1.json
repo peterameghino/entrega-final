@@ -1,0 +1,101 @@
+{
+ "job_id": "1c98c274bcf2448aa064b8378abf16ef",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T13:15:53.818Z",
+ "actualizado_en": "2026-12-04T13:17:27.864Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-guardia"
+ },
+ "worker": null,
+ "conversacion": {
+  "id": "capstone-guardia",
+  "turno": 1,
+  "anterior": null,
+  "contexto": null
+ },
+ "resultado": {
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: se alcanzó el máximo de delegaciones o de fallos de un especialista.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, cicd-pipeline-failures.md#0, dns-coredns-fallas.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 2: no está redactada como hipótesis; decir que es probable",
+  "diagnostico": {
+   "tipo": "limite",
+   "causa": "tope",
+   "motivo": "se alcanzó el máximo de delegaciones o de fallos de un especialista (solo cierre es admisible)",
+   "fuentes": [],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 2,
+   "diagnostico_version": 3,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 3.0,
+  "ejecucion_ms": 94042.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 94046.0,
+  "llamadas_llm": 21,
+  "tokens_entrada": 105793,
+  "tokens_salida": 8348,
+  "costo_estimado_usd": 0.147533,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "40da0c2ada26-1-0bdf9a",
+    "inicio": "2026-12-04T13:15:53.821Z",
+    "fin": "2026-12-04T13:17:27.863Z",
+    "duracion_ms": 94042.0,
+    "trace_id": "7507cf15ea5f3304c49c06697bd27889",
+    "llamadas_llm": 21,
+    "llamadas_por_agente": {
+     "supervisor": 5,
+     "investigador": 8,
+     "analista": 8
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 105793,
+    "tokens_salida": 8348,
+    "costo_estimado_usd": 0.147533
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T13:15:53.818Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T13:15:53.820Z",
+   "detalle": "40da0c2ada26-1-0bdf9a"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T13:17:27.864Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

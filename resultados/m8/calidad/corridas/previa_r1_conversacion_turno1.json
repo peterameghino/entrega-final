@@ -1,0 +1,106 @@
+{
+ "job_id": "8cd2f27816cc4b9aac0b87cece386ae8",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:01:02.549Z",
+ "actualizado_en": "2026-12-04T15:02:06.924Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-calidad"
+ },
+ "worker": null,
+ "ejecucion": "686c43773fbc-1-79cde3/9b384edfbd124fc994784ec49c1a7fce",
+ "conversacion": {
+  "id": "capstone-calidad",
+  "turno": 1,
+  "anterior": null,
+  "contexto": null
+ },
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]; «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]; «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]. Hipótesis principal, no confirmada (confianza alta): La causa raíz probablemente es que la migración del vault a RBAC no actualizó los roles: Reader permite solo metadatos, no acceso a secretos. Config-sync probablemente necesita el rol Key Vault Secrets User para leer los secretos que requiere en su arranque. [INC-1038] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0] (2) Verificar que todas las réplicas de config-sync muestren `READY 1/1`, confirmar con `kubectl get pods` en su namespace. [aks-readiness-probe.md#0] (3) Una vez config-sync esté listo, verificar que las réplicas de checkout-api alcancen `READY 1/1` y que el Service tenga endpoints con `kubectl get endpoints <servicio>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n- «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): INC-1042 probablemente es consecuencia de INC-1038. Tras «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC», la identidad administrada de config-sync tiene «solo el rol Reader», que probablemente es insuficiente para leer secretos en RBAC. Como config-sync no arranca, «/health/ready devuelve 503 porque la dependencia config-sync no está disponible», y checkout-api queda sin réplicas listas. [INC-1038] [INC-1042]\n- Hipótesis no confirmada (confianza alta): La causa raíz probablemente es que la migración del vault a RBAC no actualizó los roles: Reader permite solo metadatos, no acceso a secretos. Config-sync probablemente necesita el rol Key Vault Secrets User para leer los secretos que requiere en su arranque. [INC-1038] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0]\n2. Verificar que todas las réplicas de config-sync muestren `READY 1/1`, confirmar con `kubectl get pods` en su namespace. [aks-readiness-probe.md#0]\n3. Una vez config-sync esté listo, verificar que las réplicas de checkout-api alcancen `READY 1/1` y que el Service tenga endpoints con `kubectl get endpoints <servicio>`. [aks-readiness-probe.md#0]\n4. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- El object-id exacto de la identidad administrada de config-sync no se especifica para ejecutar la asignación de rol.\n- El scope exacto del vault (su resource id) no está completamente especificado.\n- No hay logs de config-sync que confirmen explícitamente cuándo intentó leer el secreto y recibió el error 403.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "keyvault-acceso-denegado.md#0",
+    "aks-readiness-probe.md#0"
+   ],
+   "incidentes": [
+    "INC-1038",
+    "INC-1042"
+   ],
+   "investigacion_version": 1,
+   "diagnostico_version": 2,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 2.0,
+  "ejecucion_ms": 64372.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 64375.0,
+  "llamadas_llm": 15,
+  "tokens_entrada": 76922,
+  "tokens_salida": 6045,
+  "costo_estimado_usd": 0.107147,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "686c43773fbc-1-79cde3",
+    "inicio": "2026-12-04T15:01:02.551Z",
+    "fin": "2026-12-04T15:02:06.923Z",
+    "duracion_ms": 64372.0,
+    "trace_id": "ca94b997777e09f698f0e8673f7942ff",
+    "llamadas_llm": 15,
+    "llamadas_por_agente": {
+     "supervisor": 4,
+     "investigador": 4,
+     "analista": 6,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 76922,
+    "tokens_salida": 6045,
+    "costo_estimado_usd": 0.107147
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:01:02.549Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:01:02.551Z",
+   "detalle": "686c43773fbc-1-79cde3"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:02:06.924Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

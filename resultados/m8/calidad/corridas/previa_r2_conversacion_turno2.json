@@ -1,0 +1,97 @@
+{
+ "job_id": "be3a25b9a7a24de699372b048ba3f71a",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:02:12.217Z",
+ "actualizado_en": "2026-12-04T15:02:14.187Z",
+ "solicitud": {
+  "pregunta": "¿Qué pasos conviene seguir ahora para ese mismo incidente, con referencias?",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-calidad"
+ },
+ "worker": null,
+ "ejecucion": "686c43773fbc-1-79cde3/cb5f95b1ca744f5eaf48c253441114e5",
+ "conversacion": {
+  "id": "capstone-calidad",
+  "turno": 2,
+  "anterior": "8cd2f27816cc4b9aac0b87cece386ae8",
+  "contexto": "Contexto de la conversación (turno anterior, solo como referencia): pregunta «Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.»; resultado: validada; incidentes consultados: INC-1038, INC-1042."
+ },
+ "resultado": {
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: la investigación no encontró evidencia utilizable.",
+  "diagnostico": {
+   "tipo": "evidencia_insuficiente",
+   "causa": "sin_evidencia",
+   "motivo": "la investigación no encontró evidencia utilizable (La consulta actual pide pasos y referencias para el incidente INC-1042, pero no hay una investigación ni diagnóstico vigente en este flujo. El contexto indica solo que en un turno anterior hubo una pregunta de investigación que resultó validada, pero esa información no es parte del estado actual de este incidente en el pipeline.)",
+   "fuentes": [],
+   "incidentes": [],
+   "investigacion_version": null,
+   "diagnostico_version": null,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 9.0,
+  "ejecucion_ms": 1961.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 1970.0,
+  "llamadas_llm": 1,
+  "tokens_entrada": 1501,
+  "tokens_salida": 130,
+  "costo_estimado_usd": 0.002151,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "686c43773fbc-1-79cde3",
+    "inicio": "2026-12-04T15:02:12.226Z",
+    "fin": "2026-12-04T15:02:14.187Z",
+    "duracion_ms": 1961.0,
+    "trace_id": "4d8b3120089d6c6862c586cc52f0d9ad",
+    "llamadas_llm": 1,
+    "llamadas_por_agente": {
+     "supervisor": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 1501,
+    "tokens_salida": 130,
+    "costo_estimado_usd": 0.002151
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:02:12.217Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:02:12.226Z",
+   "detalle": "686c43773fbc-1-79cde3"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:02:14.187Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

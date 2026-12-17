@@ -1,0 +1,387 @@
+{
+ "descripcion": "Ejecuciones de extremo a extremo con el proveedor REAL (claude-haiku-4-5-20251001) sobre el código entregado, contra un stack de docker compose aislado (proyecto devops-agent-f3, imagen construida desde un archivo limpio del commit), con LLM_MAX_RETRIES=0 y entradas sintéticas del corpus de incidentes. Trazas en el Phoenix local de ese proyecto.",
+ "fecha_utc": "2026-12-04",
+ "modelo": "claude-haiku-4-5-20251001",
+ "huella_codigo": "c311978ab6c71783",
+ "imagenes": {
+  "r1, r2, r3, r5": "archivo limpio del commit de las correcciones de calidad",
+  "r4": "archivo limpio del commit que además elige el checkpoint más reciente por id al reanudar (solo app/worker.py; misma huella del orquestador)"
+ },
+ "corridas": [
+  {
+   "escenario": "r1_conversacion_turno1",
+   "descripcion": "Turno 1 de la conversación capstone-calidad-2 (INC-1042), búsqueda semántica",
+   "job_id": "140303ba42074f1bb471fdfba9394484",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 18,
+   "costo_estimado_usd": 0.114845,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "8a505d581cb6be9a8d8cc805ba7c1d1d",
+     "llamadas_llm": 18,
+     "tokens_entrada": 81895,
+     "tokens_salida": 6590,
+     "costo_estimado_usd": 0.114845,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 230,
+      "llm_spans": 18,
+      "tokens_prompt": 81895,
+      "tokens_completion": 6590,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r2_conversacion_turno2",
+   "descripcion": "Turno 2: seguimiento sin id de incidente; recibe el contexto determinista del turno 1",
+   "job_id": "e189945d54c34f38bc51b10f48dbc013",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 12,
+   "costo_estimado_usd": 0.087253,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "b8b41427f17fe6578348b949d59fdc96",
+     "llamadas_llm": 12,
+     "tokens_entrada": 61873,
+     "tokens_salida": 5076,
+     "costo_estimado_usd": 0.087253,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 164,
+      "llm_spans": 12,
+      "tokens_prompt": 61873,
+      "tokens_completion": 5076,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r3_hitl_final",
+   "descripcion": "Acción crítica (reiniciar_despliegue sobre INC-1051): pausa, reinicio del worker durante la espera, aprobación y reanudación desde el checkpoint",
+   "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "ejecutada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "WAITING_APPROVAL",
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 9,
+   "costo_estimado_usd": 0.037504,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "d88c200b5e75b85e07fb1318d97ffd55",
+     "llamadas_llm": 9,
+     "tokens_entrada": 22104,
+     "tokens_salida": 3080,
+     "costo_estimado_usd": 0.037504,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 119,
+      "llm_spans": 9,
+      "tokens_prompt": 22104,
+      "tokens_completion": 3080,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    },
+    {
+     "fase": "reanudacion",
+     "trace_id": "08823a45a2e46084a09ebe19e7bd63d7",
+     "llamadas_llm": 0,
+     "tokens_entrada": 0,
+     "tokens_salida": 0,
+     "costo_estimado_usd": 0.0,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 5,
+      "llm_spans": 0,
+      "tokens_prompt": 0,
+      "tokens_completion": 0,
+      "llm_errores": 0,
+      "modo_rag": [],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r4_recuperada",
+   "descripcion": "Worker terminado con SIGKILL a mitad del diagnóstico (INC-1042): otro worker lo detecta (FAILED, WorkerInterrumpido), POST /resume explícito (202; el segundo, 409) y la recuperación continúa desde el checkpoint hasta DONE, en otra traza de la misma sesión",
+   "job_id": "b32ee341795d46c1a1a6bda401de8616",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "FAILED",
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 6,
+   "costo_estimado_usd": 0.048808,
+   "segmentos": [
+    {
+     "fase": "recuperacion",
+     "trace_id": "719e1a809346c1669f972caeda3ef358",
+     "llamadas_llm": 6,
+     "tokens_entrada": 35048,
+     "tokens_salida": 2752,
+     "costo_estimado_usd": 0.048808,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 78,
+      "llm_spans": 6,
+      "tokens_prompt": 35048,
+      "tokens_completion": 2752,
+      "llm_errores": 0,
+      "modo_rag": [],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "r5_hibrido",
+   "descripcion": "Investigación de INC-1038 con RAG_MODE=hibrido (ChromaDB + BM25 sobre el mismo índice), worker reiniciado en ese modo",
+   "job_id": "f342065a7c404eb482827ccff5b055ca",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 19,
+   "costo_estimado_usd": 0.133839,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "ee6efe8c472034fa75269541566ce6e8",
+     "llamadas_llm": 19,
+     "tokens_entrada": 100334,
+     "tokens_salida": 6701,
+     "costo_estimado_usd": 0.133839,
+     "version_prompts": [
+      "orquestador-c311978ab6c71783"
+     ],
+     "phoenix": {
+      "spans": 261,
+      "llm_spans": 19,
+      "tokens_prompt": 100334,
+      "tokens_completion": 6701,
+      "llm_errores": 0,
+      "modo_rag": [
+       "hibrido"
+      ],
+      "origenes_hibridos": {
+       "ambas": 9,
+       "lexica": 6,
+       "semantica": 5
+      }
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  }
+ ],
+ "costo_total_estimado_usd": 0.422249,
+ "llamadas_llm_total": 64,
+ "segmento_sin_registro": {
+  "corrida": "r4_recuperada",
+  "trace_id": "84a77036098d7d948f18c0340b2e77c0",
+  "motivo": "el worker murió (SIGKILL) antes de guardar el segmento: la raíz de la traza nunca se cerró y Phoenix conserva los spans hijos exportados antes de la caída; las cifras son una cota inferior",
+  "llm_spans": 7,
+  "tokens_prompt": 22761,
+  "tokens_completion": 1457,
+  "costo_estimado_usd": 0.030046,
+  "version_prompts": [
+   "orquestador-c311978ab6c71783"
+  ],
+  "secuencia": "supervisor -> investigador (4 llamadas) -> supervisor -> una llamada más, exportada sin el span de su agente",
+  "recuperacion": "la traza de recuperación empieza en el analista: no repite la investigación ni las decisiones del supervisor ya guardadas en el checkpoint"
+ },
+ "corridas_previas_a_la_correccion": [
+  {
+   "escenario": "previa_r1_conversacion_turno1",
+   "descripcion": "Turno 1 de la conversación capstone-calidad (INC-1042), con el código anterior a las dos últimas correcciones",
+   "job_id": "8cd2f27816cc4b9aac0b87cece386ae8",
+   "estado": "DONE",
+   "diagnostico": "validada",
+   "causa": "diagnostico_aprobado",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 15,
+   "costo_estimado_usd": 0.107147,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "ca94b997777e09f698f0e8673f7942ff",
+     "llamadas_llm": 15,
+     "tokens_entrada": 76922,
+     "tokens_salida": 6045,
+     "costo_estimado_usd": 0.107147,
+     "version_prompts": [
+      "orquestador-d3546a81c46b2a62"
+     ],
+     "phoenix": {
+      "spans": 189,
+      "llm_spans": 15,
+      "tokens_prompt": 76922,
+      "tokens_completion": 6045,
+      "llm_errores": 0,
+      "modo_rag": [
+       "semantico"
+      ],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  },
+  {
+   "escenario": "previa_r2_conversacion_turno2",
+   "descripcion": "Turno 2 de esa conversación: el supervisor cerró en su primera decisión, sin investigar, y el cierre se informó como falta de evidencia",
+   "job_id": "be3a25b9a7a24de699372b048ba3f71a",
+   "estado": "DONE",
+   "diagnostico": "evidencia_insuficiente",
+   "causa": "sin_evidencia",
+   "accion": "no_solicitada",
+   "transiciones": [
+    "PENDING",
+    "RUNNING",
+    "DONE"
+   ],
+   "llamadas_llm": 1,
+   "costo_estimado_usd": 0.002151,
+   "segmentos": [
+    {
+     "fase": "ejecucion",
+     "trace_id": "4d8b3120089d6c6862c586cc52f0d9ad",
+     "llamadas_llm": 1,
+     "tokens_entrada": 1501,
+     "tokens_salida": 130,
+     "costo_estimado_usd": 0.002151,
+     "version_prompts": [
+      "orquestador-d3546a81c46b2a62"
+     ],
+     "phoenix": {
+      "spans": 21,
+      "llm_spans": 1,
+      "tokens_prompt": 1501,
+      "tokens_completion": 130,
+      "llm_errores": 0,
+      "modo_rag": [],
+      "origenes_hibridos": null
+     },
+     "worker_y_phoenix_coinciden": true
+    }
+   ]
+  }
+ ],
+ "costo_previas_estimado_usd": 0.109298,
+ "notas": [
+  "Las corridas previas usaron el código anterior a dos correcciones (el cierre antes de investigar y el mensaje del validador); se conservan porque la segunda muestra el defecto que llevó a la primera corrección.",
+  "r4 se ejecutó después de corregir la lectura del último checkpoint (app/worker.py). Con el reloj del host sin retrocesos, esa corrección solo cambia el resultado cuando un segmento superado escribe tarde; sin esa escritura el puntero del saver y el checkpoint más reciente coinciden (comprobado en esta corrida y en tests/test_m8_checkpoint_redis_real.py), así que r1, r2, r3 y r5 siguen representando el código entregado.",
+  "Total de r4 con el segmento sin registro: 13 llamadas exportadas, USD 0,0789 (cota inferior: los spans del segmento muerto que no se exportaron antes de la caída no se cuentan)."
+ ],
+ "respuestas_api_r3": {
+  "fuente": "salida del script cliente de la corrida (no la registra el servicio)",
+  "estado_tras_reinicio_del_worker": "WAITING_APPROVAL",
+  "aprobacion": {
+   "http": 202,
+   "estado": "PENDING"
+  },
+  "segunda_decision": {
+   "http": 409,
+   "detail": "La tarea no está esperando una aprobación"
+  }
+ },
+ "respuestas_api_r4": {
+  "resume": [
+   202,
+   "PENDING"
+  ],
+  "segundo_resume": [
+   409,
+   "Solo se recupera una tarea en FAILED"
+  ]
+ },
+ "comprobacion_punteros_r4": {
+  "metodo": "lectura con AsyncRedisSaver contra el Redis del stack después de la corrida, sin escrituras: para cada espacio de nombres del hilo, el checkpoint del puntero 'último' frente al de id mayor de alist",
+  "resultado": [
+   {
+    "checkpoint_ns": "",
+    "checkpoints": 4,
+    "puntero_igual_al_mas_reciente": true
+   },
+   {
+    "checkpoint_ns": "diagnosticar:<uuid>",
+    "checkpoints": 9,
+    "puntero_igual_al_mas_reciente": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,106 @@
+{
+ "job_id": "140303ba42074f1bb471fdfba9394484",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:25:21.344Z",
+ "actualizado_en": "2026-12-04T15:26:35.667Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": "capstone-calidad-2"
+ },
+ "worker": null,
+ "ejecucion": "908f3d127c4b-1-369006/c9edb88f1a674aed9259925bdc218ed7",
+ "conversacion": {
+  "id": "capstone-calidad-2",
+  "turno": 1,
+  "anterior": null,
+  "contexto": null
+ },
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]; «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]; «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]. Hipótesis principal, no confirmada (confianza alta): Tras el cambio del vault kv-checkout-demo al modelo RBAC el 2026-11-28 a las 13:50 UTC, la identidad administrada de config-sync probablemente tiene solo el rol Reader sobre el vault, que no incluye permisos para leer secretos bajo RBAC. La evidencia indica que el rol Reader sobre el vault no otorga acceso a los valores de los secretos. [INC-1038] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Ver el modelo de permisos del vault. Un Key Vault usa RBAC de Azure o políticas de acceso (access policies), no ambos. Con RBAC, una política de acceso no tiene efecto, y viceversa. [keyvault-acceso-denegado.md#0] (2) Revisar las asignaciones de rol. Para leer secretos, la identidad necesita el rol Key Vault Secrets User sobre el vault (o sobre el secreto). Reader no alcanza: solo permite ver metadatos del recurso, no el valor del secreto. [keyvault-acceso-denegado.md#0] (3) Asignar el rol mínimo necesario a la identidad correcta: az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault> [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n- «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Tras el cambio del vault kv-checkout-demo al modelo RBAC el 2026-11-28 a las 13:50 UTC, la identidad administrada de config-sync probablemente tiene solo el rol Reader sobre el vault, que no incluye permisos para leer secretos bajo RBAC. La evidencia indica que el rol Reader sobre el vault no otorga acceso a los valores de los secretos. [INC-1038] [keyvault-acceso-denegado.md#0]\n- Hipótesis no confirmada (confianza alta): Con config-sync no disponible, checkout-api probablemente tiene todos sus pods con readiness probe fallida. El endpoint /health/ready devuelve 503 porque «la dependencia config-sync no está disponible». Como las tres réplicas fallan la readiness probe, el Service tiene READY 0/1 y el Ingress responde 503 a los clientes. [INC-1042] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Identificar quién llama. El mensaje de error incluye el oid (object id) de la identidad. En AKS suele ser la identidad administrada asociada al workload (workload identity) y no la del clúster. [keyvault-acceso-denegado.md#0]\n2. Ver el modelo de permisos del vault. Un Key Vault usa RBAC de Azure o políticas de acceso (access policies), no ambos. Con RBAC, una política de acceso no tiene efecto, y viceversa. [keyvault-acceso-denegado.md#0]\n3. Revisar las asignaciones de rol. Para leer secretos, la identidad necesita el rol Key Vault Secrets User sobre el vault (o sobre el secreto). Reader no alcanza: solo permite ver metadatos del recurso, no el valor del secreto. [keyvault-acceso-denegado.md#0]\n4. Asignar el rol mínimo necesario a la identidad correcta: az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault> [keyvault-acceso-denegado.md#0]\n5. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- No hay confirmación de cuál fue exactamente el rol Reader que se asignó (si fue sobre el vault o sobre un secreto específico).\n- No se confirma si la migración de access policies a RBAC fue planificada o accidental.\n- No hay logs de auditoría del vault que muestren qué roles se asignaron y cuándo, solo el cambio del modelo de permisos.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "keyvault-acceso-denegado.md#0",
+    "aks-readiness-probe.md#0"
+   ],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 2,
+   "diagnostico_version": 2,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 3.0,
+  "ejecucion_ms": 74319.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 74323.0,
+  "llamadas_llm": 18,
+  "tokens_entrada": 81895,
+  "tokens_salida": 6590,
+  "costo_estimado_usd": 0.114845,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "908f3d127c4b-1-369006",
+    "inicio": "2026-12-04T15:25:21.347Z",
+    "fin": "2026-12-04T15:26:35.666Z",
+    "duracion_ms": 74319.0,
+    "trace_id": "8a505d581cb6be9a8d8cc805ba7c1d1d",
+    "llamadas_llm": 18,
+    "llamadas_por_agente": {
+     "supervisor": 5,
+     "investigador": 7,
+     "analista": 5,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 81895,
+    "tokens_salida": 6590,
+    "costo_estimado_usd": 0.114845
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:25:21.344Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:25:21.347Z",
+   "detalle": "908f3d127c4b-1-369006"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:26:35.667Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

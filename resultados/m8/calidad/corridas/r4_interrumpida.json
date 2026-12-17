@@ -1,0 +1,53 @@
+{
+ "job_id": "b32ee341795d46c1a1a6bda401de8616",
+ "estado": "FAILED",
+ "creado_en": "2026-12-04T16:15:46.415Z",
+ "actualizado_en": "2026-12-04T16:16:34.854Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": null
+ },
+ "worker": null,
+ "ejecucion": null,
+ "conversacion": null,
+ "resultado": null,
+ "aprobacion": null,
+ "decision": null,
+ "error": {
+  "tipo": "WorkerInterrumpido",
+  "mensaje": "El worker que ejecutaba la tarea se detuvo antes de terminarla. No se reintenta automáticamente para no repetir solicitudes al modelo; POST /tasks/{job_id}/resume la continúa desde su último checkpoint."
+ },
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": null,
+  "ejecucion_ms": null,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": null,
+  "llamadas_llm": 0,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "costo_estimado_usd": null,
+  "segmentos": []
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T16:15:46.415Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T16:15:46.416Z",
+   "detalle": "bdd54be0ca73-1-a29176"
+  },
+  {
+   "estado": "FAILED",
+   "en": "2026-12-04T16:16:34.854Z",
+   "detalle": "WorkerInterrumpido"
+  }
+ ]
+}

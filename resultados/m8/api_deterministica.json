@@ -1,0 +1,67 @@
+[
+ {
+  "comprobacion": "GET /health",
+  "ok": true,
+  "detalle": {
+   "estado": "ok",
+   "redis": true,
+   "en_cola": 0,
+   "workers_activos": 1
+  }
+ },
+ {
+  "comprobacion": "OpenAPI 8.0.0 con /resume y /conversations",
+  "ok": true,
+  "detalle": "8.0.0"
+ },
+ {
+  "comprobacion": "POST /tasks 422: pregunta vacía",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "POST /tasks 422: campo extra",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "POST /tasks 422: acción sin incidente",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "POST /tasks 422: acción fuera del catálogo",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "POST /tasks 422: conversacion_id inválido",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "GET tarea inexistente 404",
+  "ok": true,
+  "detalle": 404
+ },
+ {
+  "comprobacion": "GET id inválido 422",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "POST resume inexistente 404",
+  "ok": true,
+  "detalle": 404
+ },
+ {
+  "comprobacion": "approve con booleano en texto 422",
+  "ok": true,
+  "detalle": 422
+ },
+ {
+  "comprobacion": "GET conversación inexistente 404",
+  "ok": true,
+  "detalle": 404
+ }
+]

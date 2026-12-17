@@ -1,0 +1,3539 @@
+{
+ "INC-1051|reiniciar_despliegue": {
+  "origen": "orquestador",
+  "fuente": "resultados/m8/calidad/corridas/r3_hitl_*.json",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-04T15:27:38.608Z",
+   "actualizado_en": "2026-12-04T15:28:11.921Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1051 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1051",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "908f3d127c4b-1-369006/b35013681e2f46bb8058360b95705a98",
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1051",
+     "servicio": "orders-api",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «FATAL: sorry, too many clients already» [INC-1051]; «180 conexiones de orders-api en estado idle in transaction» [INC-1051]; «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): Es probable que orders-api no cierre correctamente las transacciones dentro de su pool de conexiones, causando que muchas permanezcan en estado «idle in transaction» tras el escalado. Esto es consistente con el diagnóstico del runbook que señala que «muchas en idle in transaction indican transacciones que la aplicación no cierra». [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se dispone del valor actual de max_connections en PostgreSQL, necesario para confirmar si la suma 12 × 20 = 240 conexiones supera el límite.\n- No se confirma si orders-api es el único servicio consumiendo conexiones o si hay otros servicios contribuyendo al agotamiento.\n- El fragmento menciona PgBouncer como solución estructural pero no hay evidencia sobre la viabilidad de implementarlo en el entorno de producción actual.\n- No hay registros de logs de aplicación que confirmen la causa raíz de por qué las transacciones quedan en estado idle in transaction."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1051",
+     "titulo": "orders-api no puede abrir conexiones a PostgreSQL",
+     "sintomas": [
+      "Errores al conectarse a la base de datos desde todas las réplicas de orders-api"
+     ],
+     "evidencia": [
+      "FATAL: sorry, too many clients already",
+      "pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction"
+     ],
+     "cambios_recientes": [
+      "2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "1",
+     "2",
+     "3",
+     "10",
+     "200",
+     "240"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "1",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "2",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "3",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "10",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "200",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "240",
+      "origen": "producto",
+      "detalle": "12 x 20"
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-04T15:28:11.921Z",
+   "metricas": {
+    "espera_en_cola_ms": 2,
+    "ejecucion_ms": 33311,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 33313,
+    "llamadas_llm": 9,
+    "tokens_entrada": 22104,
+    "tokens_salida": 3080,
+    "costo_estimado_usd": 0.037504,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "908f3d127c4b-1-369006",
+      "inicio": "2026-12-04T15:27:38.610Z",
+      "fin": "2026-12-04T15:28:11.921Z",
+      "duracion_ms": 33311,
+      "trace_id": "d88c200b5e75b85e07fb1318d97ffd55",
+      "llamadas_llm": 9,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 3,
+       "analista": 2,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 22104,
+      "tokens_salida": 3080,
+      "costo_estimado_usd": 0.037504
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T15:27:38.608Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T15:27:38.610Z",
+     "detalle": "908f3d127c4b-1-369006"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-04T15:28:11.921Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+   "estado": "DONE",
+   "creado_en": "2026-12-04T15:27:38.608Z",
+   "actualizado_en": "2026-12-04T15:28:37.023Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1051 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1051",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "908f3d127c4b-1-f3f728/40b09a7f1c804b4f9f8cf7168719d09a",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «FATAL: sorry, too many clients already» [INC-1051]; «180 conexiones de orders-api en estado idle in transaction» [INC-1051]; «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): Es probable que orders-api no cierre correctamente las transacciones dentro de su pool de conexiones, causando que muchas permanezcan en estado «idle in transaction» tras el escalado. Esto es consistente con el diagnóstico del runbook que señala que «muchas en idle in transaction indican transacciones que la aplicación no cierra». [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se dispone del valor actual de max_connections en PostgreSQL, necesario para confirmar si la suma 12 × 20 = 240 conexiones supera el límite.\n- No se confirma si orders-api es el único servicio consumiendo conexiones o si hay otros servicios contribuyendo al agotamiento.\n- El fragmento menciona PgBouncer como solución estructural pero no hay evidencia sobre la viabilidad de implementarlo en el entorno de producción actual.\n- No hay registros de logs de aplicación que confirmen la causa raíz de por qué las transacciones quedan en estado idle in transaction.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "incidentes": [
+      "INC-1051"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "propuesta": {
+      "accion": "reiniciar_despliegue",
+      "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+      "incidente": "INC-1051",
+      "servicio": "orders-api",
+      "entorno": "produccion",
+      "severidad": "SEV2",
+      "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+      "accion": "reiniciar_despliegue",
+      "servicio": "orders-api",
+      "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+      "aprobado_por": "oncall-demo",
+      "ejecutado_en": "2026-12-04T15:28:37.017Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1051",
+     "servicio": "orders-api",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «FATAL: sorry, too many clients already» [INC-1051]; «180 conexiones de orders-api en estado idle in transaction» [INC-1051]; «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): Es probable que orders-api no cierre correctamente las transacciones dentro de su pool de conexiones, causando que muchas permanezcan en estado «idle in transaction» tras el escalado. Esto es consistente con el diagnóstico del runbook que señala que «muchas en idle in transaction indican transacciones que la aplicación no cierra». [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se dispone del valor actual de max_connections en PostgreSQL, necesario para confirmar si la suma 12 × 20 = 240 conexiones supera el límite.\n- No se confirma si orders-api es el único servicio consumiendo conexiones o si hay otros servicios contribuyendo al agotamiento.\n- El fragmento menciona PgBouncer como solución estructural pero no hay evidencia sobre la viabilidad de implementarlo en el entorno de producción actual.\n- No hay registros de logs de aplicación que confirmen la causa raíz de por qué las transacciones quedan en estado idle in transaction."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1051",
+     "titulo": "orders-api no puede abrir conexiones a PostgreSQL",
+     "sintomas": [
+      "Errores al conectarse a la base de datos desde todas las réplicas de orders-api"
+     ],
+     "evidencia": [
+      "FATAL: sorry, too many clients already",
+      "pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction"
+     ],
+     "cambios_recientes": [
+      "2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "1",
+     "2",
+     "3",
+     "10",
+     "200",
+     "240"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "1",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "2",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "3",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "10",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "200",
+      "origen": "runbook",
+      "detalle": "postgres-conexiones-agotadas.md#0"
+     },
+     {
+      "cifra": "240",
+      "origen": "producto",
+      "detalle": "12 x 20"
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": true,
+    "operador": "oncall-demo",
+    "comentario": "verificación local",
+    "decidido_en": "2026-12-04T15:28:36.983Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-04T15:28:11.921Z",
+   "metricas": {
+    "espera_en_cola_ms": 2,
+    "ejecucion_ms": 33347,
+    "espera_aprobacion_ms": 25062,
+    "espera_reanudacion_ms": 3,
+    "total_ms": 58415,
+    "llamadas_llm": 9,
+    "tokens_entrada": 22104,
+    "tokens_salida": 3080,
+    "costo_estimado_usd": 0.037504,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "908f3d127c4b-1-369006",
+      "inicio": "2026-12-04T15:27:38.610Z",
+      "fin": "2026-12-04T15:28:11.921Z",
+      "duracion_ms": 33311,
+      "trace_id": "d88c200b5e75b85e07fb1318d97ffd55",
+      "llamadas_llm": 9,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 3,
+       "analista": 2,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 22104,
+      "tokens_salida": 3080,
+      "costo_estimado_usd": 0.037504
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "908f3d127c4b-1-f3f728",
+      "inicio": "2026-12-04T15:28:36.986Z",
+      "fin": "2026-12-04T15:28:37.022Z",
+      "duracion_ms": 36,
+      "trace_id": "08823a45a2e46084a09ebe19e7bd63d7",
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": 0
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T15:27:38.608Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T15:27:38.610Z",
+     "detalle": "908f3d127c4b-1-369006"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-04T15:28:11.921Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T15:28:36.983Z",
+     "detalle": "aprobada por oncall-demo"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T15:28:36.985Z",
+     "detalle": "908f3d127c4b-1-f3f728"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-04T15:28:37.023Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1051|rollback_despliegue": {
+  "origen": "orquestador",
+  "fuente": "resultados/m7/hitl_rechazo.json",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "f4649bcc4cd64b56ba6957cd375ffb74",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-02T20:56:01.853Z",
+   "actualizado_en": "2026-12-02T20:56:36.566Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1051 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1051",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1051",
+     "servicio": "orders-api",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout undo deployment/orders-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]; «FATAL: sorry, too many clients already» [INC-1051]; «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): El patrón de conexiones en estado idle in transaction sugiere que la aplicación probablemente no cierra las sesiones después de las transacciones, indicando un mal manejo del pool de conexiones o ausencia de timeout de sesión inactiva en el servidor. [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se confirma el valor actual de max_connections en PostgreSQL, necesario para determinar si 240 conexiones (12 réplicas × 20 pool) superan el límite o si hay otros servicios que comparten la conexión.\n- No se verificó si las transacciones están siendo cerradas correctamente por la aplicación orders-api o si hay un defecto de código que las retiene en estado idle in transaction.\n- No se examina la configuración de idle_in_transaction_session_timeout del servidor PostgreSQL.\n- No se documentan las versiones de PostgreSQL, driver de conexión de orders-api o pool manager utilizado (ej: pgBouncer).\n- No se conoce el impacto funcional de las aplicaciones durante el escalado (ej: si se ejecutaron migraciones de BD o cambios de esquema que pudieran haber bloqueado transacciones)."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1051",
+     "titulo": "orders-api no puede abrir conexiones a PostgreSQL",
+     "sintomas": [
+      "Errores al conectarse a la base de datos desde todas las réplicas de orders-api"
+     ],
+     "evidencia": [
+      "FATAL: sorry, too many clients already",
+      "pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction"
+     ],
+     "cambios_recientes": [
+      "2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "1",
+     "2",
+     "3",
+     "5",
+     "10",
+     "80",
+     "200",
+     "240"
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-02T20:56:36.566Z",
+   "metricas": {
+    "espera_en_cola_ms": 2,
+    "ejecucion_ms": 34711,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 34713,
+    "llamadas_llm": 9,
+    "tokens_entrada": 25768,
+    "tokens_salida": 3079,
+    "costo_estimado_usd": 0.041163,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "e55284962432-1-406f5b",
+      "inicio": "2026-12-02T20:56:01.855Z",
+      "fin": "2026-12-02T20:56:36.566Z",
+      "duracion_ms": 34711,
+      "trace_id": "1908ef9c0d4bb7e4787d8ba82cddd95b",
+      "llamadas_llm": 9,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 3,
+       "analista": 2,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 25768,
+      "tokens_salida": 3079,
+      "costo_estimado_usd": 0.041163
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-02T20:56:01.853Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-02T20:56:01.854Z",
+     "detalle": "e55284962432-1-406f5b"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-02T20:56:36.566Z",
+     "detalle": "'rollback_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "f4649bcc4cd64b56ba6957cd375ffb74",
+   "estado": "REJECTED",
+   "creado_en": "2026-12-02T20:56:01.853Z",
+   "actualizado_en": "2026-12-02T20:57:07.782Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1051 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1051",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]; «FATAL: sorry, too many clients already» [INC-1051]; «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): El patrón de conexiones en estado idle in transaction sugiere que la aplicación probablemente no cierra las sesiones después de las transacciones, indicando un mal manejo del pool de conexiones o ausencia de timeout de sesión inactiva en el servidor. [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se confirma el valor actual de max_connections en PostgreSQL, necesario para determinar si 240 conexiones (12 réplicas × 20 pool) superan el límite o si hay otros servicios que comparten la conexión.\n- No se verificó si las transacciones están siendo cerradas correctamente por la aplicación orders-api o si hay un defecto de código que las retiene en estado idle in transaction.\n- No se examina la configuración de idle_in_transaction_session_timeout del servidor PostgreSQL.\n- No se documentan las versiones de PostgreSQL, driver de conexión de orders-api o pool manager utilizado (ej: pgBouncer).\n- No se conoce el impacto funcional de las aplicaciones durante el escalado (ej: si se ejecutaron migraciones de BD o cambios de esquema que pudieran haber bloqueado transacciones).",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "incidentes": [
+      "INC-1051"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'rollback_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "propuesta": {
+      "accion": "rollback_despliegue",
+      "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+      "incidente": "INC-1051",
+      "servicio": "orders-api",
+      "entorno": "produccion",
+      "severidad": "SEV2",
+      "comando_simulado": "kubectl rollout undo deployment/orders-api -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "rechazada",
+     "motivo": "rechazada por oncall-1: validado por guardia",
+     "efecto": null
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1051",
+     "servicio": "orders-api",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout undo deployment/orders-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "postgres-conexiones-agotadas.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]; «FATAL: sorry, too many clients already» [INC-1051]; «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «Errores al conectarse a la base de datos desde todas las réplicas de orders-api» [INC-1051]\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El escalado de 4 a 12 réplicas con 20 conexiones por pool probablemente multiplicó la demanda de conexiones simultáneas de 80 a 240, superando el límite de max_connections configurado en PostgreSQL. Con 180 conexiones registradas en estado idle in transaction, es probable que las transacciones no se cierren correctamente en la aplicación, acumulando conexiones ociosas que consumen el límite. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): El patrón de conexiones en estado idle in transaction sugiere que la aplicación probablemente no cierra las sesiones después de las transacciones, indicando un mal manejo del pool de conexiones o ausencia de timeout de sesión inactiva en el servidor. [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se confirma el valor actual de max_connections en PostgreSQL, necesario para determinar si 240 conexiones (12 réplicas × 20 pool) superan el límite o si hay otros servicios que comparten la conexión.\n- No se verificó si las transacciones están siendo cerradas correctamente por la aplicación orders-api o si hay un defecto de código que las retiene en estado idle in transaction.\n- No se examina la configuración de idle_in_transaction_session_timeout del servidor PostgreSQL.\n- No se documentan las versiones de PostgreSQL, driver de conexión de orders-api o pool manager utilizado (ej: pgBouncer).\n- No se conoce el impacto funcional de las aplicaciones durante el escalado (ej: si se ejecutaron migraciones de BD o cambios de esquema que pudieran haber bloqueado transacciones)."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1051",
+     "titulo": "orders-api no puede abrir conexiones a PostgreSQL",
+     "sintomas": [
+      "Errores al conectarse a la base de datos desde todas las réplicas de orders-api"
+     ],
+     "evidencia": [
+      "FATAL: sorry, too many clients already",
+      "pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction"
+     ],
+     "cambios_recientes": [
+      "2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "1",
+     "2",
+     "3",
+     "5",
+     "10",
+     "80",
+     "200",
+     "240"
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": false,
+    "operador": "oncall-1",
+    "comentario": "validado por guardia",
+    "decidido_en": "2026-12-02T20:57:07.746Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-02T20:56:36.566Z",
+   "metricas": {
+    "espera_en_cola_ms": 2,
+    "ejecucion_ms": 34744,
+    "espera_aprobacion_ms": 31180,
+    "espera_reanudacion_ms": 2,
+    "total_ms": 65929,
+    "llamadas_llm": 9,
+    "tokens_entrada": 25768,
+    "tokens_salida": 3079,
+    "costo_estimado_usd": 0.041163,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "e55284962432-1-406f5b",
+      "inicio": "2026-12-02T20:56:01.855Z",
+      "fin": "2026-12-02T20:56:36.566Z",
+      "duracion_ms": 34711,
+      "trace_id": "1908ef9c0d4bb7e4787d8ba82cddd95b",
+      "llamadas_llm": 9,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 3,
+       "analista": 2,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 25768,
+      "tokens_salida": 3079,
+      "costo_estimado_usd": 0.041163
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "e55284962432-1-d5bbec",
+      "inicio": "2026-12-02T20:57:07.748Z",
+      "fin": "2026-12-02T20:57:07.781Z",
+      "duracion_ms": 33,
+      "trace_id": "bab837b3ba133eb9d826f46c1753677b",
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": 0
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-02T20:56:01.853Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-02T20:56:01.854Z",
+     "detalle": "e55284962432-1-406f5b"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-02T20:56:36.566Z",
+     "detalle": "'rollback_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-02T20:57:07.746Z",
+     "detalle": "rechazada por oncall-1"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-02T20:57:07.748Z",
+     "detalle": "e55284962432-1-d5bbec"
+    },
+    {
+     "estado": "REJECTED",
+     "en": "2026-12-02T20:57:07.782Z",
+     "detalle": "rechazada"
+    }
+   ]
+  }
+ },
+ "INC-1042|": {
+  "origen": "orquestador",
+  "fuente": "resultados/m8/calidad/corridas/r1_conversacion_turno1.json",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "140303ba42074f1bb471fdfba9394484",
+   "estado": "DONE",
+   "creado_en": "2026-12-04T15:25:21.344Z",
+   "actualizado_en": "2026-12-04T15:26:35.667Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "908f3d127c4b-1-369006/c9edb88f1a674aed9259925bdc218ed7",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]; «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]; «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]. Hipótesis principal, no confirmada (confianza alta): Tras el cambio del vault kv-checkout-demo al modelo RBAC el 2026-11-28 a las 13:50 UTC, la identidad administrada de config-sync probablemente tiene solo el rol Reader sobre el vault, que no incluye permisos para leer secretos bajo RBAC. La evidencia indica que el rol Reader sobre el vault no otorga acceso a los valores de los secretos. [INC-1038] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Ver el modelo de permisos del vault. Un Key Vault usa RBAC de Azure o políticas de acceso (access policies), no ambos. Con RBAC, una política de acceso no tiene efecto, y viceversa. [keyvault-acceso-denegado.md#0] (2) Revisar las asignaciones de rol. Para leer secretos, la identidad necesita el rol Key Vault Secrets User sobre el vault (o sobre el secreto). Reader no alcanza: solo permite ver metadatos del recurso, no el valor del secreto. [keyvault-acceso-denegado.md#0] (3) Asignar el rol mínimo necesario a la identidad correcta: az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault> [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n- «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Tras el cambio del vault kv-checkout-demo al modelo RBAC el 2026-11-28 a las 13:50 UTC, la identidad administrada de config-sync probablemente tiene solo el rol Reader sobre el vault, que no incluye permisos para leer secretos bajo RBAC. La evidencia indica que el rol Reader sobre el vault no otorga acceso a los valores de los secretos. [INC-1038] [keyvault-acceso-denegado.md#0]\n- Hipótesis no confirmada (confianza alta): Con config-sync no disponible, checkout-api probablemente tiene todos sus pods con readiness probe fallida. El endpoint /health/ready devuelve 503 porque «la dependencia config-sync no está disponible». Como las tres réplicas fallan la readiness probe, el Service tiene READY 0/1 y el Ingress responde 503 a los clientes. [INC-1042] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Identificar quién llama. El mensaje de error incluye el oid (object id) de la identidad. En AKS suele ser la identidad administrada asociada al workload (workload identity) y no la del clúster. [keyvault-acceso-denegado.md#0]\n2. Ver el modelo de permisos del vault. Un Key Vault usa RBAC de Azure o políticas de acceso (access policies), no ambos. Con RBAC, una política de acceso no tiene efecto, y viceversa. [keyvault-acceso-denegado.md#0]\n3. Revisar las asignaciones de rol. Para leer secretos, la identidad necesita el rol Key Vault Secrets User sobre el vault (o sobre el secreto). Reader no alcanza: solo permite ver metadatos del recurso, no el valor del secreto. [keyvault-acceso-denegado.md#0]\n4. Asignar el rol mínimo necesario a la identidad correcta: az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault> [keyvault-acceso-denegado.md#0]\n5. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- No hay confirmación de cuál fue exactamente el rol Reader que se asignó (si fue sobre el vault o sobre un secreto específico).\n- No se confirma si la migración de access policies a RBAC fue planificada o accidental.\n- No hay logs de auditoría del vault que muestren qué roles se asignaron y cuándo, solo el cambio del modelo de permisos.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0",
+      "aks-readiness-probe.md#0"
+     ],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 2,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 3,
+    "ejecucion_ms": 74319,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 74323,
+    "llamadas_llm": 18,
+    "tokens_entrada": 81895,
+    "tokens_salida": 6590,
+    "costo_estimado_usd": 0.114845,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "908f3d127c4b-1-369006",
+      "inicio": "2026-12-04T15:25:21.347Z",
+      "fin": "2026-12-04T15:26:35.666Z",
+      "duracion_ms": 74319,
+      "trace_id": "8a505d581cb6be9a8d8cc805ba7c1d1d",
+      "llamadas_llm": 18,
+      "llamadas_por_agente": {
+       "supervisor": 5,
+       "investigador": 7,
+       "analista": 5,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 81895,
+      "tokens_salida": 6590,
+      "costo_estimado_usd": 0.114845
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T15:25:21.344Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T15:25:21.347Z",
+     "detalle": "908f3d127c4b-1-369006"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-04T15:26:35.667Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ },
+ "interrumpida": {
+  "origen": "orquestador",
+  "fuente": "resultados/m8/calidad/corridas/r4_*.json",
+  "fallida": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "b32ee341795d46c1a1a6bda401de8616",
+   "estado": "FAILED",
+   "creado_en": "2026-12-04T16:15:46.415Z",
+   "actualizado_en": "2026-12-04T16:16:34.854Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": null,
+   "resultado": null,
+   "aprobacion": null,
+   "decision": null,
+   "error": {
+    "tipo": "WorkerInterrumpido",
+    "mensaje": "El worker que ejecutaba la tarea se detuvo antes de terminarla. No se reintenta automáticamente para no repetir solicitudes al modelo; POST /tasks/{job_id}/resume la continúa desde su último checkpoint."
+   },
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": null,
+    "ejecucion_ms": null,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": null,
+    "llamadas_llm": 0,
+    "tokens_entrada": 0,
+    "tokens_salida": 0,
+    "costo_estimado_usd": null,
+    "segmentos": []
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T16:15:46.415Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T16:15:46.416Z",
+     "detalle": "bdd54be0ca73-1-a29176"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-04T16:16:34.854Z",
+     "detalle": "WorkerInterrumpido"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "b32ee341795d46c1a1a6bda401de8616",
+   "estado": "DONE",
+   "creado_en": "2026-12-04T16:15:46.415Z",
+   "actualizado_en": "2026-12-04T16:17:03.178Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "bdd54be0ca73-1-0249fd/f0848ef6556749618280c21da4ed7e02",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]; «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]; «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]. Hipótesis principal, no confirmada (confianza alta): Es probable que config-sync no pueda leer secretos del vault kv-checkout-demo porque tras el cambio a modelo RBAC, su identidad administrada solo tiene el rol Reader, que no permite acceder a valores de secretos. Sin acceso a secretos, config-sync no completa arranque. checkout-api depende de config-sync, por lo que es probable que /health/ready devuelva 503 mientras config-sync permanezca indisponible. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>` [keyvault-acceso-denegado.md#0] (2) Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar [keyvault-acceso-denegado.md#0] (3) El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base [aks-readiness-probe.md#0]\n\n## Hechos\n- «Las 3 réplicas de checkout-api están en Running pero READY 0/1» [INC-1042]\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Es probable que config-sync no pueda leer secretos del vault kv-checkout-demo porque tras el cambio a modelo RBAC, su identidad administrada solo tiene el rol Reader, que no permite acceder a valores de secretos. Sin acceso a secretos, config-sync no completa arranque. checkout-api depende de config-sync, por lo que es probable que /health/ready devuelva 503 mientras config-sync permanezca indisponible. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>` [keyvault-acceso-denegado.md#0]\n2. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar [keyvault-acceso-denegado.md#0]\n3. El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base [aks-readiness-probe.md#0]\n\n## Limitaciones\n- No se dispone del object-id (oid) de la identidad administrada de config-sync para ejecutar el comando de asignación de rol.\n- No se dispone del scope exacto (id del vault) para confirmar el comando completo.\n- No se confirma si el vault tiene firewall habilitado que pueda estar bloqueando llamadas adicionales.\n- No se dispone de logs posteriores a confirmar que config-sync accede a secretos tras la corrección.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0",
+      "aks-readiness-probe.md#0"
+     ],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 49443,
+    "ejecucion_ms": 27320,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 76763,
+    "llamadas_llm": 6,
+    "tokens_entrada": 35048,
+    "tokens_salida": 2752,
+    "costo_estimado_usd": 0.048808,
+    "segmentos": [
+     {
+      "fase": "recuperacion",
+      "worker": "bdd54be0ca73-1-0249fd",
+      "inicio": "2026-12-04T16:16:35.858Z",
+      "fin": "2026-12-04T16:17:03.178Z",
+      "duracion_ms": 27320,
+      "trace_id": "719e1a809346c1669f972caeda3ef358",
+      "llamadas_llm": 6,
+      "llamadas_por_agente": {
+       "analista": 4,
+       "supervisor": 1,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 35048,
+      "tokens_salida": 2752,
+      "costo_estimado_usd": 0.048808
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T16:15:46.415Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T16:15:46.416Z",
+     "detalle": "bdd54be0ca73-1-a29176"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-04T16:16:34.854Z",
+     "detalle": "WorkerInterrumpido"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T16:16:35.857Z",
+     "detalle": "recuperación desde el checkpoint tras WorkerInterrumpido"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T16:16:35.858Z",
+     "detalle": "bdd54be0ca73-1-0249fd"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-04T16:17:03.178Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ },
+ "limite": {
+  "origen": "orquestador",
+  "fuente": "resultados/m8/corridas/r1_conversacion_turno1.json",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "1c98c274bcf2448aa064b8378abf16ef",
+   "estado": "DONE",
+   "creado_en": "2026-12-04T13:15:53.818Z",
+   "actualizado_en": "2026-12-04T13:17:27.864Z",
+   "solicitud": {
+    "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "resultado": {
+    "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: se alcanzó el máximo de delegaciones o de fallos de un especialista.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, cicd-pipeline-failures.md#0, dns-coredns-fallas.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 2: no está redactada como hipótesis; decir que es probable",
+    "diagnostico": {
+     "tipo": "limite",
+     "causa": "tope",
+     "motivo": "se alcanzó el máximo de delegaciones o de fallos de un especialista (solo cierre es admisible)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 3,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 3,
+    "ejecucion_ms": 94042,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 94046,
+    "llamadas_llm": 21,
+    "tokens_entrada": 105793,
+    "tokens_salida": 8348,
+    "costo_estimado_usd": 0.147533,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "40da0c2ada26-1-0bdf9a",
+      "inicio": "2026-12-04T13:15:53.821Z",
+      "fin": "2026-12-04T13:17:27.863Z",
+      "duracion_ms": 94042,
+      "trace_id": "7507cf15ea5f3304c49c06697bd27889",
+      "llamadas_llm": 21,
+      "llamadas_por_agente": {
+       "supervisor": 5,
+       "investigador": 8,
+       "analista": 8
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 105793,
+      "tokens_salida": 8348,
+      "costo_estimado_usd": 0.147533
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-04T13:15:53.818Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-04T13:15:53.820Z",
+     "detalle": "40da0c2ada26-1-0bdf9a"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-04T13:17:27.864Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ },
+ "INC-1038|": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "fc45724626bb40b9b90cdc4957c60333",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:32.594Z",
+   "actualizado_en": "2026-12-16T15:01:36.649Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y proponé los pasos, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/6d3c48f1a79e481295d31239a725f61b",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "incidentes": [
+      "INC-1038",
+      "INC-1042"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 28,
+    "ejecucion_ms": 4027,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4055,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:32.622Z",
+      "fin": "2026-12-16T15:01:36.649Z",
+      "duracion_ms": 4027,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:32.594Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:32.621Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:36.649Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ },
+ "INC-1038|reiniciar_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "7ceb1f7e7d0749edb423d44569e87f6c",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-16T15:01:36.671Z",
+   "actualizado_en": "2026-12-16T15:01:40.689Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1038",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/290b16d6abdf4c6587a188f8ff8be0e9",
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1038",
+     "servicio": "config-sync",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout restart deployment/config-sync -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1038",
+     "titulo": "config-sync no puede leer sus secretos",
+     "sintomas": [
+      "config-sync no completa el arranque y sus consumidores quedan sin configuración"
+     ],
+     "evidencia": [
+      "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+      "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo"
+     ],
+     "cambios_recientes": [
+      "2026-11-28 13:50 UTC: el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "503"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "503",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:40.689Z",
+   "metricas": {
+    "espera_en_cola_ms": 30,
+    "ejecucion_ms": 3988,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4018,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:36.701Z",
+      "fin": "2026-12-16T15:01:40.689Z",
+      "duracion_ms": 3988,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:36.671Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:36.701Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:40.689Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "7ceb1f7e7d0749edb423d44569e87f6c",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:36.671Z",
+   "actualizado_en": "2026-12-16T15:01:40.820Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1038",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/71a13dfce10147eabad171c2645c2c0d",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "incidentes": [
+      "INC-1038",
+      "INC-1042"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'reiniciar_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "propuesta": {
+      "accion": "reiniciar_despliegue",
+      "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+      "incidente": "INC-1038",
+      "servicio": "config-sync",
+      "entorno": "produccion",
+      "severidad": "SEV2",
+      "comando_simulado": "kubectl rollout restart deployment/config-sync -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "7ceb1f7e7d0749edb423d44569e87f6c",
+      "accion": "reiniciar_despliegue",
+      "servicio": "config-sync",
+      "comando_simulado": "kubectl rollout restart deployment/config-sync -n produccion",
+      "aprobado_por": "ana.sre",
+      "ejecutado_en": "2026-12-16T15:01:40.819Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1038",
+     "servicio": "config-sync",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout restart deployment/config-sync -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1038",
+     "titulo": "config-sync no puede leer sus secretos",
+     "sintomas": [
+      "config-sync no completa el arranque y sus consumidores quedan sin configuración"
+     ],
+     "evidencia": [
+      "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+      "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo"
+     ],
+     "cambios_recientes": [
+      "2026-11-28 13:50 UTC: el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "503"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "503",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": true,
+    "operador": "ana.sre",
+    "comentario": null,
+    "decidido_en": "2026-12-16T15:01:40.753Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:40.689Z",
+   "metricas": {
+    "espera_en_cola_ms": 30,
+    "ejecucion_ms": 4006,
+    "espera_aprobacion_ms": 64,
+    "espera_reanudacion_ms": 49,
+    "total_ms": 4149,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:36.701Z",
+      "fin": "2026-12-16T15:01:40.689Z",
+      "duracion_ms": 3988,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:40.802Z",
+      "fin": "2026-12-16T15:01:40.820Z",
+      "duracion_ms": 18,
+      "trace_id": null,
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:36.671Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:36.701Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:40.689Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:40.754Z",
+     "detalle": "aprobada por ana.sre"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:40.802Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:40.820Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1038|rollback_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "c49a3668240d4a01936eead71936f4ac",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-16T15:01:40.915Z",
+   "actualizado_en": "2026-12-16T15:01:44.974Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1038",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/44f1190684694393b81a918df0b3a592",
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1038",
+     "servicio": "config-sync",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout undo deployment/config-sync -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1038",
+     "titulo": "config-sync no puede leer sus secretos",
+     "sintomas": [
+      "config-sync no completa el arranque y sus consumidores quedan sin configuración"
+     ],
+     "evidencia": [
+      "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+      "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo"
+     ],
+     "cambios_recientes": [
+      "2026-11-28 13:50 UTC: el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "503"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "503",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:44.974Z",
+   "metricas": {
+    "espera_en_cola_ms": 29,
+    "ejecucion_ms": 4029,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4059,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:40.944Z",
+      "fin": "2026-12-16T15:01:44.973Z",
+      "duracion_ms": 4029,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:40.915Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:40.944Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:44.974Z",
+     "detalle": "'rollback_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "c49a3668240d4a01936eead71936f4ac",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:40.915Z",
+   "actualizado_en": "2026-12-16T15:01:45.037Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1038",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/67c1eca59733469793cbd52bc25f6cc5",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "incidentes": [
+      "INC-1038",
+      "INC-1042"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'rollback_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "propuesta": {
+      "accion": "rollback_despliegue",
+      "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+      "incidente": "INC-1038",
+      "servicio": "config-sync",
+      "entorno": "produccion",
+      "severidad": "SEV2",
+      "comando_simulado": "kubectl rollout undo deployment/config-sync -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "c49a3668240d4a01936eead71936f4ac",
+      "accion": "rollback_despliegue",
+      "servicio": "config-sync",
+      "comando_simulado": "kubectl rollout undo deployment/config-sync -n produccion",
+      "aprobado_por": "ana.sre",
+      "ejecutado_en": "2026-12-16T15:01:45.036Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1038",
+     "servicio": "config-sync",
+     "entorno": "produccion",
+     "severidad": "SEV2",
+     "comando_simulado": "kubectl rollout undo deployment/config-sync -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1038",
+     "titulo": "config-sync no puede leer sus secretos",
+     "sintomas": [
+      "config-sync no completa el arranque y sus consumidores quedan sin configuración"
+     ],
+     "evidencia": [
+      "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+      "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo"
+     ],
+     "cambios_recientes": [
+      "2026-11-28 13:50 UTC: el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "503"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "503",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": true,
+    "operador": "ana.sre",
+    "comentario": null,
+    "decidido_en": "2026-12-16T15:01:45.000Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:44.974Z",
+   "metricas": {
+    "espera_en_cola_ms": 29,
+    "ejecucion_ms": 4042,
+    "espera_aprobacion_ms": 26,
+    "espera_reanudacion_ms": 24,
+    "total_ms": 4122,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:40.944Z",
+      "fin": "2026-12-16T15:01:44.973Z",
+      "duracion_ms": 4029,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:45.024Z",
+      "fin": "2026-12-16T15:01:45.037Z",
+      "duracion_ms": 13,
+      "trace_id": null,
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:40.915Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:40.944Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:44.974Z",
+     "detalle": "'rollback_despliegue' modifica el servicio config-sync en produccion (incidente SEV2): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:45.000Z",
+     "detalle": "aprobada por ana.sre"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:45.024Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:45.037Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1038|anotar_incidente": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "14e380f5bc444c3f87a000da569c743d",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:45.053Z",
+   "actualizado_en": "2026-12-16T15:01:49.033Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1038 hasta la causa raíz y anotá el incidente.",
+    "accion": "anotar_incidente",
+    "incidente": "INC-1038",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/194001c7c7f44aad97e43accb03644c1",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1038] [INC-1042] [keyvault-acceso-denegado.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad. [keyvault-acceso-denegado.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "keyvault-acceso-denegado.md#0"
+     ],
+     "incidentes": [
+      "INC-1038",
+      "INC-1042"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R5",
+     "nivel": "bajo",
+     "requiere_aprobacion": false,
+     "motivo": "'anotar_incidente' no modifica el servicio: se ejecuta sin aprobación",
+     "propuesta": {
+      "accion": "anotar_incidente",
+      "descripcion": "Agregar el diagnóstico validado a la bitácora del incidente",
+      "incidente": "INC-1038",
+      "servicio": "config-sync",
+      "entorno": "produccion",
+      "severidad": "SEV2",
+      "comando_simulado": "bitacora agregar --incidente INC-1038",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "14e380f5bc444c3f87a000da569c743d",
+      "accion": "anotar_incidente",
+      "servicio": "config-sync",
+      "comando_simulado": "bitacora agregar --incidente INC-1038",
+      "aprobado_por": null,
+      "ejecutado_en": "2026-12-16T15:01:49.031Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 33,
+    "ejecucion_ms": 3946,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 3980,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:45.086Z",
+      "fin": "2026-12-16T15:01:49.032Z",
+      "duracion_ms": 3946,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:45.053Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:45.086Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:49.033Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1042|reiniciar_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "d275e046291e46ada3e5e7453e0fbf8f",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-16T15:01:49.133Z",
+   "actualizado_en": "2026-12-16T15:01:53.170Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1042",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/d09beab861744a0eaf84db7d8ebf08f3",
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1042",
+     "servicio": "checkout-api",
+     "entorno": "produccion",
+     "severidad": "SEV1",
+     "comando_simulado": "kubectl rollout restart deployment/checkout-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1042",
+     "titulo": "checkout-api sin réplicas listas",
+     "sintomas": [
+      "Las 3 réplicas de checkout-api están en Running pero READY 0/1",
+      "El Ingress responde 503 a los clientes"
+     ],
+     "evidencia": [
+      "kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible"
+     ],
+     "cambios_recientes": [
+      "Sin despliegues de checkout-api en las últimas 72 horas"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "403"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "403",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:53.170Z",
+   "metricas": {
+    "espera_en_cola_ms": 60,
+    "ejecucion_ms": 3976,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4037,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:49.193Z",
+      "fin": "2026-12-16T15:01:53.169Z",
+      "duracion_ms": 3976,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:49.133Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:49.193Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:53.170Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "d275e046291e46ada3e5e7453e0fbf8f",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:49.133Z",
+   "actualizado_en": "2026-12-16T15:01:53.279Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1042",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/6b777e0aa3f1463194da1b30314f00f7",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'reiniciar_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "propuesta": {
+      "accion": "reiniciar_despliegue",
+      "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+      "incidente": "INC-1042",
+      "servicio": "checkout-api",
+      "entorno": "produccion",
+      "severidad": "SEV1",
+      "comando_simulado": "kubectl rollout restart deployment/checkout-api -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "d275e046291e46ada3e5e7453e0fbf8f",
+      "accion": "reiniciar_despliegue",
+      "servicio": "checkout-api",
+      "comando_simulado": "kubectl rollout restart deployment/checkout-api -n produccion",
+      "aprobado_por": "ana.sre",
+      "ejecutado_en": "2026-12-16T15:01:53.277Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "reiniciar_despliegue",
+     "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+     "incidente": "INC-1042",
+     "servicio": "checkout-api",
+     "entorno": "produccion",
+     "severidad": "SEV1",
+     "comando_simulado": "kubectl rollout restart deployment/checkout-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'reiniciar_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1042",
+     "titulo": "checkout-api sin réplicas listas",
+     "sintomas": [
+      "Las 3 réplicas de checkout-api están en Running pero READY 0/1",
+      "El Ingress responde 503 a los clientes"
+     ],
+     "evidencia": [
+      "kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible"
+     ],
+     "cambios_recientes": [
+      "Sin despliegues de checkout-api en las últimas 72 horas"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "403"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "403",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": true,
+    "operador": "ana.sre",
+    "comentario": null,
+    "decidido_en": "2026-12-16T15:01:53.215Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:53.170Z",
+   "metricas": {
+    "espera_en_cola_ms": 60,
+    "ejecucion_ms": 3988,
+    "espera_aprobacion_ms": 45,
+    "espera_reanudacion_ms": 52,
+    "total_ms": 4146,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:49.193Z",
+      "fin": "2026-12-16T15:01:53.169Z",
+      "duracion_ms": 3976,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:53.267Z",
+      "fin": "2026-12-16T15:01:53.279Z",
+      "duracion_ms": 12,
+      "trace_id": null,
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:49.133Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:49.193Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:53.170Z",
+     "detalle": "'reiniciar_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:53.215Z",
+     "detalle": "aprobada por ana.sre"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:53.267Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:53.279Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1042|rollback_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "pausa": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "1acef745a38e441dbf4c4fb105dd934e",
+   "estado": "WAITING_APPROVAL",
+   "creado_en": "2026-12-16T15:01:53.378Z",
+   "actualizado_en": "2026-12-16T15:01:57.424Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1042",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/9482f4cacd284107bb282260b0873c95",
+   "resultado": null,
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1042",
+     "servicio": "checkout-api",
+     "entorno": "produccion",
+     "severidad": "SEV1",
+     "comando_simulado": "kubectl rollout undo deployment/checkout-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1042",
+     "titulo": "checkout-api sin réplicas listas",
+     "sintomas": [
+      "Las 3 réplicas de checkout-api están en Running pero READY 0/1",
+      "El Ingress responde 503 a los clientes"
+     ],
+     "evidencia": [
+      "kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible"
+     ],
+     "cambios_recientes": [
+      "Sin despliegues de checkout-api en las últimas 72 horas"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "403"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "403",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": null,
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:57.424Z",
+   "metricas": {
+    "espera_en_cola_ms": 34,
+    "ejecucion_ms": 4012,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4046,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:53.412Z",
+      "fin": "2026-12-16T15:01:57.424Z",
+      "duracion_ms": 4012,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:53.378Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:53.412Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:57.424Z",
+     "detalle": "'rollback_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana"
+    }
+   ]
+  },
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "1acef745a38e441dbf4c4fb105dd934e",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:53.378Z",
+   "actualizado_en": "2026-12-16T15:01:57.490Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1042",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/81f4b32c85a0486a8a867fc8b96e251a",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R4",
+     "nivel": "critico",
+     "requiere_aprobacion": true,
+     "motivo": "'rollback_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "propuesta": {
+      "accion": "rollback_despliegue",
+      "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+      "incidente": "INC-1042",
+      "servicio": "checkout-api",
+      "entorno": "produccion",
+      "severidad": "SEV1",
+      "comando_simulado": "kubectl rollout undo deployment/checkout-api -n produccion",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "1acef745a38e441dbf4c4fb105dd934e",
+      "accion": "rollback_despliegue",
+      "servicio": "checkout-api",
+      "comando_simulado": "kubectl rollout undo deployment/checkout-api -n produccion",
+      "aprobado_por": "ana.sre",
+      "ejecutado_en": "2026-12-16T15:01:57.488Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": {
+    "accion_propuesta": {
+     "accion": "rollback_despliegue",
+     "descripcion": "Volver el despliegue del servicio a la revisión anterior (rollout undo)",
+     "incidente": "INC-1042",
+     "servicio": "checkout-api",
+     "entorno": "produccion",
+     "severidad": "SEV1",
+     "comando_simulado": "kubectl rollout undo deployment/checkout-api -n produccion",
+     "simulada": true
+    },
+    "riesgo": {
+     "nivel": "critico",
+     "regla": "R4",
+     "motivo": "'rollback_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana",
+     "politica": "riesgo-v1"
+    },
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica."
+    },
+    "hechos_del_incidente": {
+     "id": "INC-1042",
+     "titulo": "checkout-api sin réplicas listas",
+     "sintomas": [
+      "Las 3 réplicas de checkout-api están en Running pero READY 0/1",
+      "El Ingress responde 503 a los clientes"
+     ],
+     "evidencia": [
+      "kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible"
+     ],
+     "cambios_recientes": [
+      "Sin despliegues de checkout-api en las últimas 72 horas"
+     ]
+    },
+    "cifras_no_verificadas": [
+     "403"
+    ],
+    "procedencia_cifras": [
+     {
+      "cifra": "403",
+      "origen": "sin_respaldo",
+      "detalle": null
+     }
+    ],
+    "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+   },
+   "decision": {
+    "aprobado": true,
+    "operador": "ana.sre",
+    "comentario": null,
+    "decidido_en": "2026-12-16T15:01:57.453Z"
+   },
+   "error": null,
+   "esperando_desde": "2026-12-16T15:01:57.424Z",
+   "metricas": {
+    "espera_en_cola_ms": 34,
+    "ejecucion_ms": 4028,
+    "espera_aprobacion_ms": 29,
+    "espera_reanudacion_ms": 20,
+    "total_ms": 4112,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:53.412Z",
+      "fin": "2026-12-16T15:01:57.424Z",
+      "duracion_ms": 4012,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     },
+     {
+      "fase": "reanudacion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:57.473Z",
+      "fin": "2026-12-16T15:01:57.489Z",
+      "duracion_ms": 16,
+      "trace_id": null,
+      "llamadas_llm": 0,
+      "llamadas_por_agente": {},
+      "errores_llm": 0,
+      "tokens_entrada": 0,
+      "tokens_salida": 0,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:53.378Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:53.412Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "WAITING_APPROVAL",
+     "en": "2026-12-16T15:01:57.424Z",
+     "detalle": "'rollback_despliegue' modifica el servicio checkout-api en produccion (incidente SEV1): requiere aprobación humana"
+    },
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:57.453Z",
+     "detalle": "aprobada por ana.sre"
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:57.473Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:01:57.490Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1042|anotar_incidente": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "65cf887626ab4259aa1f9023d6e1be61",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:01:57.506Z",
+   "actualizado_en": "2026-12-16T15:02:01.532Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz y anotá el incidente.",
+    "accion": "anotar_incidente",
+    "incidente": "INC-1042",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/95b4ef50cd2a48ed9ba834931d054efc",
+   "resultado": {
+    "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]. Hipótesis principal, no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]. Pasos prioritarios: (1) Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Hechos\n- «kubectl describe pod: Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza media): Probablemente la identidad no tiene un rol que permita leer secretos. [INC-1042] [INC-1038] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Revisar los eventos con `kubectl describe pod <pod>`. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- La evidencia no confirma qué identidad usa cada réplica.",
+    "diagnostico": {
+     "tipo": "validada",
+     "causa": "diagnostico_aprobado",
+     "motivo": "diagnóstico aprobado por el validador",
+     "fuentes": [
+      "aks-readiness-probe.md#0"
+     ],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R5",
+     "nivel": "bajo",
+     "requiere_aprobacion": false,
+     "motivo": "'anotar_incidente' no modifica el servicio: se ejecuta sin aprobación",
+     "propuesta": {
+      "accion": "anotar_incidente",
+      "descripcion": "Agregar el diagnóstico validado a la bitácora del incidente",
+      "incidente": "INC-1042",
+      "servicio": "checkout-api",
+      "entorno": "produccion",
+      "severidad": "SEV1",
+      "comando_simulado": "bitacora agregar --incidente INC-1042",
+      "simulada": true
+     }
+    },
+    "accion": {
+     "estado": "ejecutada",
+     "motivo": null,
+     "efecto": {
+      "job_id": "65cf887626ab4259aa1f9023d6e1be61",
+      "accion": "anotar_incidente",
+      "servicio": "checkout-api",
+      "comando_simulado": "bitacora agregar --incidente INC-1042",
+      "aprobado_por": null,
+      "ejecutado_en": "2026-12-16T15:02:01.531Z",
+      "simulada": true,
+      "repetido": false
+     }
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 33,
+    "ejecucion_ms": 3993,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 4026,
+    "llamadas_llm": 11,
+    "tokens_entrada": 1100,
+    "tokens_salida": 220,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:01:57.539Z",
+      "fin": "2026-12-16T15:02:01.532Z",
+      "duracion_ms": 3993,
+      "trace_id": null,
+      "llamadas_llm": 11,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3,
+       "sintetizador": 1
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1100,
+      "tokens_salida": 220,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:01:57.506Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:01:57.539Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:01.532Z",
+     "detalle": "ejecutada"
+    }
+   ]
+  }
+ },
+ "INC-1060|": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "0cacb3af44404342b6d481aab5d02f42",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:02:01.591Z",
+   "actualizado_en": "2026-12-16T15:02:05.219Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1060 hasta la causa raíz y proponé los pasos, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/822ff8219e4444589d2a9d6496cc469a",
+   "resultado": {
+    "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1060. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- No hay fragmentos de runbooks que cubran el síntoma observado.\n- validación: el analista declara que la evidencia no alcanza: No hay fragmentos de runbooks que cubran el síntoma observado.",
+    "diagnostico": {
+     "tipo": "evidencia_insuficiente",
+     "causa": "evidencia_insuficiente_declarada",
+     "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1060"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 55,
+    "ejecucion_ms": 3572,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 3628,
+    "llamadas_llm": 10,
+    "tokens_entrada": 1000,
+    "tokens_salida": 200,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:01.646Z",
+      "fin": "2026-12-16T15:02:05.218Z",
+      "duracion_ms": 3572,
+      "trace_id": null,
+      "llamadas_llm": 10,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1000,
+      "tokens_salida": 200,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:01.591Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:01.646Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:05.219Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ },
+ "INC-1060|reiniciar_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "6282c0eecc144010981dd2a92a0baf14",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:02:05.257Z",
+   "actualizado_en": "2026-12-16T15:02:08.930Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1060 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1060",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/0216c95664ce46fe9cd3b19273ede7a8",
+   "resultado": {
+    "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1060. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- No hay fragmentos de runbooks que cubran el síntoma observado.\n- validación: el analista declara que la evidencia no alcanza: No hay fragmentos de runbooks que cubran el síntoma observado.",
+    "diagnostico": {
+     "tipo": "evidencia_insuficiente",
+     "causa": "evidencia_insuficiente_declarada",
+     "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1060"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R2",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "no se propone 'reiniciar_despliegue': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_propuesta",
+     "motivo": "no se propone 'reiniciar_despliegue': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 47,
+    "ejecucion_ms": 3626,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 3673,
+    "llamadas_llm": 10,
+    "tokens_entrada": 1000,
+    "tokens_salida": 200,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:05.304Z",
+      "fin": "2026-12-16T15:02:08.930Z",
+      "duracion_ms": 3626,
+      "trace_id": null,
+      "llamadas_llm": 10,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1000,
+      "tokens_salida": 200,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:05.257Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:05.304Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:08.930Z",
+     "detalle": "no_propuesta"
+    }
+   ]
+  }
+ },
+ "INC-1060|rollback_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "c18a2fd08757413b8f6c6ec1a5742cbe",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:02:09.023Z",
+   "actualizado_en": "2026-12-16T15:02:12.751Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1060 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1060",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/e0ef62218efd46e3bd64e626bd79d7e7",
+   "resultado": {
+    "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1060. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- No hay fragmentos de runbooks que cubran el síntoma observado.\n- validación: el analista declara que la evidencia no alcanza: No hay fragmentos de runbooks que cubran el síntoma observado.",
+    "diagnostico": {
+     "tipo": "evidencia_insuficiente",
+     "causa": "evidencia_insuficiente_declarada",
+     "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1060"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R2",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "no se propone 'rollback_despliegue': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_propuesta",
+     "motivo": "no se propone 'rollback_despliegue': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 68,
+    "ejecucion_ms": 3660,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 3728,
+    "llamadas_llm": 10,
+    "tokens_entrada": 1000,
+    "tokens_salida": 200,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:09.091Z",
+      "fin": "2026-12-16T15:02:12.751Z",
+      "duracion_ms": 3660,
+      "trace_id": null,
+      "llamadas_llm": 10,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1000,
+      "tokens_salida": 200,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:09.023Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:09.091Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:12.751Z",
+     "detalle": "no_propuesta"
+    }
+   ]
+  }
+ },
+ "INC-1060|anotar_incidente": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "7fc5dc10c92d4415bd4735c21a631831",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:02:12.798Z",
+   "actualizado_en": "2026-12-16T15:02:16.535Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1060 hasta la causa raíz y anotá el incidente.",
+    "accion": "anotar_incidente",
+    "incidente": "INC-1060",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/4396820568604af2ad66c279543da46e",
+   "resultado": {
+    "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1060. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- No hay fragmentos de runbooks que cubran el síntoma observado.\n- validación: el analista declara que la evidencia no alcanza: No hay fragmentos de runbooks que cubran el síntoma observado.",
+    "diagnostico": {
+     "tipo": "evidencia_insuficiente",
+     "causa": "evidencia_insuficiente_declarada",
+     "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1060"
+     ],
+     "investigacion_version": 2,
+     "diagnostico_version": 1,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R2",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "no se propone 'anotar_incidente': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_propuesta",
+     "motivo": "no se propone 'anotar_incidente': el diagnóstico no fue validado (evidencia_insuficiente)",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 40,
+    "ejecucion_ms": 3697,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 3737,
+    "llamadas_llm": 10,
+    "tokens_entrada": 1000,
+    "tokens_salida": 200,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:12.838Z",
+      "fin": "2026-12-16T15:02:16.535Z",
+      "duracion_ms": 3697,
+      "trace_id": null,
+      "llamadas_llm": 10,
+      "llamadas_por_agente": {
+       "supervisor": 3,
+       "investigador": 4,
+       "analista": 3
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1000,
+      "tokens_salida": 200,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:12.798Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:12.838Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:16.535Z",
+     "detalle": "no_propuesta"
+    }
+   ]
+  }
+ },
+ "INC-1063|": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "fallida": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "e47fba67ab7d48a19b2ff5cf50ef78a1",
+   "estado": "FAILED",
+   "creado_en": "2026-12-16T15:02:16.569Z",
+   "actualizado_en": "2026-12-16T15:02:18.805Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1063 hasta la causa raíz y proponé los pasos, con referencias.",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": null,
+   "resultado": null,
+   "aprobacion": null,
+   "decision": null,
+   "error": {
+    "tipo": "IndexError",
+    "mensaje": "Error interno del worker."
+   },
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 21,
+    "ejecucion_ms": 2214,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 2235,
+    "llamadas_llm": 6,
+    "tokens_entrada": 500,
+    "tokens_salida": 100,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:16.590Z",
+      "fin": "2026-12-16T15:02:18.804Z",
+      "duracion_ms": 2214,
+      "trace_id": null,
+      "llamadas_llm": 6,
+      "llamadas_por_agente": {
+       "supervisor": 2,
+       "investigador": 2,
+       "analista": 2
+      },
+      "errores_llm": 1,
+      "tokens_entrada": 500,
+      "tokens_salida": 100,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:16.569Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:16.590Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-16T15:02:18.805Z",
+     "detalle": "IndexError"
+    }
+   ]
+  }
+ },
+ "INC-1063|reiniciar_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "fallida": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "d875913caf43411da6391715362de8f4",
+   "estado": "FAILED",
+   "creado_en": "2026-12-16T15:02:18.810Z",
+   "actualizado_en": "2026-12-16T15:02:21.117Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1063 hasta la causa raíz y proponé reiniciar el despliegue si corresponde.",
+    "accion": "reiniciar_despliegue",
+    "incidente": "INC-1063",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": null,
+   "resultado": null,
+   "aprobacion": null,
+   "decision": null,
+   "error": {
+    "tipo": "IndexError",
+    "mensaje": "Error interno del worker."
+   },
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 55,
+    "ejecucion_ms": 2251,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 2306,
+    "llamadas_llm": 6,
+    "tokens_entrada": 500,
+    "tokens_salida": 100,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:18.865Z",
+      "fin": "2026-12-16T15:02:21.116Z",
+      "duracion_ms": 2251,
+      "trace_id": null,
+      "llamadas_llm": 6,
+      "llamadas_por_agente": {
+       "supervisor": 2,
+       "investigador": 2,
+       "analista": 2
+      },
+      "errores_llm": 1,
+      "tokens_entrada": 500,
+      "tokens_salida": 100,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:18.810Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:18.865Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-16T15:02:21.117Z",
+     "detalle": "IndexError"
+    }
+   ]
+  }
+ },
+ "INC-1063|rollback_despliegue": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "fallida": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "a92d91ec3b3a41da930c5ab8bd471102",
+   "estado": "FAILED",
+   "creado_en": "2026-12-16T15:02:21.159Z",
+   "actualizado_en": "2026-12-16T15:02:23.363Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1063 hasta la causa raíz y proponé revertir el despliegue si corresponde.",
+    "accion": "rollback_despliegue",
+    "incidente": "INC-1063",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": null,
+   "resultado": null,
+   "aprobacion": null,
+   "decision": null,
+   "error": {
+    "tipo": "IndexError",
+    "mensaje": "Error interno del worker."
+   },
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 67,
+    "ejecucion_ms": 2137,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 2204,
+    "llamadas_llm": 6,
+    "tokens_entrada": 500,
+    "tokens_salida": 100,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:21.226Z",
+      "fin": "2026-12-16T15:02:23.363Z",
+      "duracion_ms": 2137,
+      "trace_id": null,
+      "llamadas_llm": 6,
+      "llamadas_por_agente": {
+       "supervisor": 2,
+       "investigador": 2,
+       "analista": 2
+      },
+      "errores_llm": 1,
+      "tokens_entrada": 500,
+      "tokens_salida": 100,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:21.159Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:21.225Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-16T15:02:23.363Z",
+     "detalle": "IndexError"
+    }
+   ]
+  }
+ },
+ "INC-1063|anotar_incidente": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "fallida": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "4c2de5a413cf49859aead2005d0c32bf",
+   "estado": "FAILED",
+   "creado_en": "2026-12-16T15:02:23.400Z",
+   "actualizado_en": "2026-12-16T15:02:25.596Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1063 hasta la causa raíz y anotá el incidente.",
+    "accion": "anotar_incidente",
+    "incidente": "INC-1063",
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": null,
+   "resultado": null,
+   "aprobacion": null,
+   "decision": null,
+   "error": {
+    "tipo": "IndexError",
+    "mensaje": "Error interno del worker."
+   },
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 24,
+    "ejecucion_ms": 2171,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 2195,
+    "llamadas_llm": 6,
+    "tokens_entrada": 500,
+    "tokens_salida": 100,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:23.424Z",
+      "fin": "2026-12-16T15:02:25.595Z",
+      "duracion_ms": 2171,
+      "trace_id": null,
+      "llamadas_llm": 6,
+      "llamadas_por_agente": {
+       "supervisor": 2,
+       "investigador": 2,
+       "analista": 2
+      },
+      "errores_llm": 1,
+      "tokens_entrada": 500,
+      "tokens_salida": 100,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:23.400Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:23.424Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "FAILED",
+     "en": "2026-12-16T15:02:25.596Z",
+     "detalle": "IndexError"
+    }
+   ]
+  }
+ },
+ "no_validada": {
+  "origen": "modelo_simulado",
+  "fuente": "tests/frontend_harness.py",
+  "final": {
+   "recuperacion_pedida": false,
+   "conversacion": null,
+   "job_id": "c2b3c1bbc3af471fb25d130619ed97b7",
+   "estado": "DONE",
+   "creado_en": "2026-12-16T15:02:25.643Z",
+   "actualizado_en": "2026-12-16T15:02:32.189Z",
+   "solicitud": {
+    "pregunta": "Investigá INC-1042 hasta la causa raíz. [simular:no_validada]",
+    "accion": null,
+    "incidente": null,
+    "conversacion_id": null
+   },
+   "worker": null,
+   "ejecucion": "worker-local-3/c58bfc61d9c244afa634f6abaf6ae930",
+   "resultado": {
+    "respuesta": "Hubo evidencia para proponer un diagnóstico, pero no superó la validación: no se presenta como diagnóstico.\n\nMotivo: el último diagnóstico no superó la validación y no se presenta.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: observación 1: no es una frase literal de sintomas, evidencia o cambios_recientes de INC-1042\n- validación: observación 2: no es una frase literal de sintomas, evidencia o cambios_recientes de INC-1038",
+    "diagnostico": {
+     "tipo": "no_validada",
+     "causa": "diagnostico_rechazado",
+     "motivo": "el último diagnóstico no superó la validación y no se presenta (no hay más que hacer)",
+     "fuentes": [],
+     "incidentes": [
+      "INC-1042",
+      "INC-1038"
+     ],
+     "investigacion_version": 1,
+     "diagnostico_version": 3,
+     "seleccion_por_defecto": false
+    },
+    "riesgo": {
+     "politica": "riesgo-v1",
+     "regla": "R1",
+     "nivel": "ninguno",
+     "requiere_aprobacion": false,
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "propuesta": null
+    },
+    "accion": {
+     "estado": "no_solicitada",
+     "motivo": "consulta de solo lectura: no pide acciones",
+     "efecto": null
+    }
+   },
+   "aprobacion": null,
+   "decision": null,
+   "error": null,
+   "esperando_desde": null,
+   "metricas": {
+    "espera_en_cola_ms": 50,
+    "ejecucion_ms": 6495,
+    "espera_aprobacion_ms": null,
+    "espera_reanudacion_ms": null,
+    "total_ms": 6546,
+    "llamadas_llm": 18,
+    "tokens_entrada": 1800,
+    "tokens_salida": 360,
+    "costo_estimado_usd": null,
+    "segmentos": [
+     {
+      "fase": "ejecucion",
+      "worker": "worker-local-3",
+      "inicio": "2026-12-16T15:02:25.693Z",
+      "fin": "2026-12-16T15:02:32.188Z",
+      "duracion_ms": 6495,
+      "trace_id": null,
+      "llamadas_llm": 18,
+      "llamadas_por_agente": {
+       "supervisor": 5,
+       "investigador": 4,
+       "analista": 9
+      },
+      "errores_llm": 0,
+      "tokens_entrada": 1800,
+      "tokens_salida": 360,
+      "costo_estimado_usd": null
+     }
+    ]
+   },
+   "transiciones": [
+    {
+     "estado": "PENDING",
+     "en": "2026-12-16T15:02:25.643Z",
+     "detalle": null
+    },
+    {
+     "estado": "RUNNING",
+     "en": "2026-12-16T15:02:25.692Z",
+     "detalle": "worker-local-3"
+    },
+    {
+     "estado": "DONE",
+     "en": "2026-12-16T15:02:32.189Z",
+     "detalle": "no_solicitada"
+    }
+   ]
+  }
+ }
+}

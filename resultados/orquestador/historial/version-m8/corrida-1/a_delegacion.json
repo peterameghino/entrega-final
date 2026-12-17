@@ -1,0 +1,830 @@
+{
+  "ejecucion": {
+    "pid": 82952,
+    "huella_codigo": "d3546a81c46b2a62",
+    "proveedor": "anthropic",
+    "modelo": "claude-haiku-4-5"
+  },
+  "thread_id": "verif6-1",
+  "inicio_utc": "2026-12-04T14:42:48Z",
+  "recursion_limit": 24,
+  "checkpoint_recuperado": null,
+  "mensajes_recuperados": 0,
+  "aportes_recuperados": 0,
+  "reanudada": false,
+  "consulta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "pasos": [
+    {
+      "paso": 1,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 1: investigador — No hay evidencia recopilada aún. Es necesario reunir hechos del incidente INC-1042 y fragmentos de runbooks relevantes para iniciar el análisis."
+        }
+      ],
+      "decision": {
+        "numero": 1,
+        "propuesta": "investigador",
+        "motivo": "No hay evidencia recopilada aún. Es necesario reunir hechos del incidente INC-1042 y fragmentos de runbooks relevantes para iniciar el análisis.",
+        "instruccion": "Recopila toda la información disponible sobre el incidente INC-1042: logs de error, timestamps, servicios afectados, cambios recientes asociados. Busca también runbooks relacionados con los síntomas o componentes involucrados en este incidente.",
+        "destino": "investigador",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 2,
+      "nodo": "investigador",
+      "aportes": [
+        {
+          "agente": "investigador",
+          "accion": "investigar",
+          "estado": "ok",
+          "version": 1,
+          "resumen": "ronda 1: 5 llamada(s) (3 con error); nuevos incidentes: INC-1042, INC-1038; nuevos fragmentos: ninguno"
+        }
+      ],
+      "investigacion": {
+        "version": 1,
+        "llamadas": [
+          {
+            "ronda": 1,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1042"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1038"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "readiness probe failed HTTP 503",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 1,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "Key Vault 403 Forbidden ForbiddenByRbac acceso identidad administrada",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 1,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "config-sync no arranca dependencia",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          }
+        ],
+        "incidentes": [
+          "INC-1042",
+          "INC-1038"
+        ],
+        "fragmentos": [],
+        "pendientes": [
+          "buscar_runbooks falló (base_no_disponible)"
+        ],
+        "notas": "**Recopilación completada. Resumen de evidencia reunida:**\n\nSe identificó una cadena de causa raíz entre dos incidentes:\n\n1. **INC-1038 (causa raíz):** config-sync no puede iniciar porque su identidad administrada recibió error 403 ForbiddenByRbac al intentar acceder a Azure Key Vault kv-checkout-demo. El cambio crítico fue la migración del vault de access policies a modelo RBAC el 2026-11-28 a las 13:50 UTC, sin actualizar los permisos de la identidad administrada de config-sync.\n\n2. **INC-1042 (efecto):** checkout-api tiene sus 3 réplicas en Running pero READY 0/1. Las readiness probes fallan con HTTP 503 porque el endpoint /health/ready depende de config-sync, que no está disponible por el error en INC-1038 (comenzó 7 minutos después a las 13:58 UTC).\n\n**Evidencia recopilada:** logs de readiness probe con código 503, timestamps de cambio en RBAC del vault, roles y permisos de identidad administrada, estados de pods. **No se encontró evidencia:** No fue posible consultar los runbooks (base no disponible); no hay despliegues recientes de checkout-api, por lo que el problema es exclusivamente de dependencia externa."
+      }
+    },
+    {
+      "paso": 3,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 2: investigador — La investigación v1 aportó 2 elementos (INC-1042 e INC-1038) pero aún no tiene fragmentos de runbooks aplicables: la búsqueda falló por base no disponible. Es necesario reintentar la recopilación de runbooks relevantes y completar los hechos del incidente antes de que el analista pueda producir un diagnóstico fundamentado."
+        }
+      ],
+      "decision": {
+        "numero": 2,
+        "propuesta": "investigador",
+        "motivo": "La investigación v1 aportó 2 elementos (INC-1042 e INC-1038) pero aún no tiene fragmentos de runbooks aplicables: la búsqueda falló por base no disponible. Es necesario reintentar la recopilación de runbooks relevantes y completar los hechos del incidente antes de que el analista pueda producir un diagnóstico fundamentado.",
+        "instruccion": "Recopila nuevamente fragmentos de runbooks relacionados con INC-1042 (prioriza búsquedas sobre los síntomas o errores específicos documentados en ese incidente). Si la base sigue no disponible, intenta búsquedas alternativas en documentación de respuesta. Verifica también si INC-1038 aporta contexto adicional sobre la causa raíz.",
+        "destino": "investigador",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 4,
+      "nodo": "investigador",
+      "aportes": [
+        {
+          "agente": "investigador",
+          "accion": "investigar",
+          "estado": "ok",
+          "version": 2,
+          "resumen": "ronda 2: 5 llamada(s) (3 con error); nuevos incidentes: ninguno; nuevos fragmentos: ninguno"
+        }
+      ],
+      "investigacion": {
+        "version": 2,
+        "llamadas": [
+          {
+            "ronda": 2,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1042"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 2,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1038"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 2,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "ForbiddenByRbac acceso negado Azure Key Vault identidad administrada",
+              "limite": 3
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 2,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "config-sync arranque falla secretos configuración no disponible",
+              "limite": 3
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 2,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "Key Vault RBAC Reader permisos Get Secret",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          }
+        ],
+        "incidentes": [
+          "INC-1042",
+          "INC-1038"
+        ],
+        "fragmentos": [],
+        "pendientes": [
+          "buscar_runbooks falló (base_no_disponible)"
+        ],
+        "notas": "---\n\n## Resumen de evidencia recopilada:\n\n**INC-1042 (checkout-api):** 3 réplicas en Running pero sin readiness (0/1). El Ingress devuelve 503 a los clientes. Causa documentada: `/health/ready` retorna 503 porque su dependencia `config-sync` no está disponible.\n\n**INC-1038 (config-sync) — Causa raíz:** El servicio no completa el arranque. Error `403 Forbidden, ForbiddenByRbac` al intentar leer secretos de Key Vault. La identidad administrada de config-sync tiene solo rol `Reader` pero necesita permisos de lectura de secretos en el vault `kv-checkout-demo`. El cambio reciente (13:50 UTC del 28/11): migración del vault de access policies a modelo RBAC.\n\n**Runbooks:** Base no disponible. No se pudieron recuperar procedimientos de remediación ni políticas de RBAC para Azure Key Vault."
+      }
+    },
+    {
+      "paso": 5,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 3: analista — La investigación ha recopilado hechos de los incidentes INC-1042 e INC-1038 en rondas anteriores, pero la última búsqueda de runbooks no devolvió nuevos fragmentos. El analista debe evaluar si la evidencia existente es suficiente para diagnosticar la causa raíz o si requiere una investigación diferente."
+        }
+      ],
+      "decision": {
+        "numero": 3,
+        "propuesta": "analista",
+        "motivo": "La investigación ha recopilado hechos de los incidentes INC-1042 e INC-1038 en rondas anteriores, pero la última búsqueda de runbooks no devolvió nuevos fragmentos. El analista debe evaluar si la evidencia existente es suficiente para diagnosticar la causa raíz o si requiere una investigación diferente.",
+        "instruccion": "Analiza los incidentes INC-1042 e INC-1038 recopilados. Produce un diagnóstico literal con observaciones del incidente, hipótesis sobre la causa raíz y pasos de remediación citando cualquier contexto disponible. Si la evidencia es insuficiente, especifica qué información falta (ej: logs, métricas, fragmentos de runbook específicos).",
+        "destino": "analista",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 6,
+      "nodo": "analista",
+      "aportes": [
+        {
+          "agente": "analista",
+          "accion": "analizar",
+          "estado": "ok",
+          "version": 1,
+          "resumen": "v1 sobre investigación v2: 4 observación(es), 2 hipótesis, 0 paso(s), evidencia suficiente: no; herramientas: cronologia, verificar_cita"
+        }
+      ],
+      "diagnostico": {
+        "version": 1,
+        "basado_en_investigacion": 2,
+        "llamadas": [
+          {
+            "ronda": 1,
+            "herramienta": "cronologia",
+            "argumentos": {},
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "verificar_cita",
+            "argumentos": {
+              "texto": "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo",
+              "fuente": "INC-1038"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "verificar_cita",
+            "argumentos": {
+              "texto": "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+              "fuente": "INC-1038"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "verificar_cita",
+            "argumentos": {
+              "texto": "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible",
+              "fuente": "INC-1042"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "verificar_cita",
+            "argumentos": {
+              "texto": "Readiness probe failed: HTTP probe failed with statuscode: 503",
+              "fuente": "INC-1042"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "entregar_diagnostico",
+            "argumentos": {
+              "evidencia_suficiente": false
+            },
+            "estado": "ok",
+            "codigo_error": null
+          }
+        ],
+        "observaciones": [
+          {
+            "texto": "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo",
+            "fuente": "INC-1038"
+          },
+          {
+            "texto": "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+            "fuente": "INC-1038"
+          },
+          {
+            "texto": "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible",
+            "fuente": "INC-1042"
+          },
+          {
+            "texto": "Readiness probe failed: HTTP probe failed with statuscode: 503",
+            "fuente": "INC-1042"
+          }
+        ],
+        "hipotesis": [
+          {
+            "texto": "Es probable que tras el cambio del vault kv-checkout-demo de access policies a RBAC el 2026-11-28 13:50 UTC, la identidad administrada de config-sync quedara sin permiso para leer secretos; el rol Reader que tiene es probable que no incluya la operación de lectura de secretos requerida por config-sync, causando el error 403 ForbiddenByRbac observado en az keyvault secret show.",
+            "fuentes": [
+              "INC-1038"
+            ],
+            "confianza": "alta"
+          },
+          {
+            "texto": "Es probable que con config-sync sin acceso a sus secretos y no completando el arranque, checkout-api probablemente no pueda obtener su configuración, derivando en que /health/ready devuelva 503 y fallando la readiness probe, dejando las réplicas en Running pero READY 0/1.",
+            "fuentes": [
+              "INC-1038",
+              "INC-1042"
+            ],
+            "confianza": "alta"
+          }
+        ],
+        "pasos": [],
+        "limitaciones": [
+          "No hay fragmentos de runbooks disponibles (base_no_disponible según pendientes); no se puede citar pasos de remediación específicos.",
+          "No se confirma qué rol o permisos específicos debería tener la identidad administrada de config-sync en el modelo RBAC del vault.",
+          "No se tienen logs detallados de config-sync mostrando el error de acceso durante su arranque.",
+          "No se conocen los permisos exactos que tenía la identidad administrada bajo access policies para validar la brecha."
+        ],
+        "evidencia_suficiente": false,
+        "faltantes": [
+          "Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.",
+          "Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad administrada de config-sync para leer secretos.",
+          "Logs de config-sync mostrando el intento fallido de acceso al vault y el timestamp exacto.",
+          "Procedimiento de prueba de acceso y validación tras corrección de permisos."
+        ]
+      }
+    },
+    {
+      "paso": 7,
+      "nodo": "validador",
+      "aportes": [
+        {
+          "agente": "validador",
+          "accion": "validar",
+          "estado": "rechazado",
+          "version": 1,
+          "resumen": "rechazado: hipótesis 1: el comando 'az keyvault' no figura en ninguna fuente; hipótesis 2: afirma cambios o transiciones que su evidencia no dice (dejando); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>'); el analista declara que la evidencia no alcanza: Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.; Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad adminis"
+        }
+      ],
+      "validacion": {
+        "consulta_id": "c1",
+        "diagnostico_version": 1,
+        "investigacion_version": 2,
+        "aprobado": false,
+        "problemas": [
+          "hipótesis 1: el comando 'az keyvault' no figura en ninguna fuente",
+          "hipótesis 2: afirma cambios o transiciones que su evidencia no dice (dejando); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>')",
+          "el analista declara que la evidencia no alcanza: Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.; Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad administrada de config-sync para leer secretos.; Logs de config-sync mostrando el intento"
+        ]
+      }
+    },
+    {
+      "paso": 8,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 4: cierre — investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual [regla: solo cierre es admisible]"
+        }
+      ],
+      "decision": {
+        "numero": 4,
+        "propuesta": null,
+        "motivo": "investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual",
+        "instruccion": "",
+        "destino": "cierre",
+        "regla": "solo cierre es admisible",
+        "causa": "sin_progreso"
+      }
+    },
+    {
+      "paso": 9,
+      "nodo": "cierre",
+      "aportes": [
+        {
+          "agente": "cierre",
+          "accion": "cerrar",
+          "estado": "ok",
+          "version": null,
+          "resumen": "evidencia_insuficiente (evidencia_insuficiente_declarada): el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)"
+        }
+      ],
+      "resultado": {
+        "tipo": "evidencia_insuficiente",
+        "causa": "evidencia_insuficiente_declarada",
+        "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+        "fuentes": [],
+        "incidentes": [
+          "INC-1042",
+          "INC-1038"
+        ],
+        "investigacion_version": 2,
+        "diagnostico_version": 1,
+        "seleccion_por_defecto": false
+      }
+    }
+  ],
+  "consulta_id": "c1",
+  "ruta": [
+    "supervisor",
+    "investigador",
+    "supervisor",
+    "investigador",
+    "supervisor",
+    "analista",
+    "validador",
+    "supervisor",
+    "cierre"
+  ],
+  "eventos": [
+    {
+      "n": 1,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 2,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 3,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1042"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 4,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 5,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1038"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 6,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 7,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "readiness probe failed HTTP 503",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 8,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "Key Vault 403 Forbidden ForbiddenByRbac acceso identidad administrada",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 9,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "config-sync no arranca dependencia",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 10,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 11,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 12,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 13,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1042"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 14,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1038"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 15,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 16,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "ForbiddenByRbac acceso negado Azure Key Vault identidad administrada",
+        "limite": 3
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 17,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "config-sync arranque falla secretos configuración no disponible",
+        "limite": 3
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 18,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "Key Vault RBAC Reader permisos Get Secret",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 19,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 20,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 21,
+      "tipo": "llm",
+      "agente": "analista"
+    },
+    {
+      "n": 22,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "cronologia",
+      "argumentos": {},
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 23,
+      "tipo": "llm",
+      "agente": "analista"
+    },
+    {
+      "n": 24,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "verificar_cita",
+      "argumentos": {
+        "texto": "La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo",
+        "fuente": "INC-1038"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 25,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "verificar_cita",
+      "argumentos": {
+        "texto": "az keyvault secret show: 403 Forbidden, code ForbiddenByRbac",
+        "fuente": "INC-1038"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 26,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "verificar_cita",
+      "argumentos": {
+        "texto": "Log de la aplicación: /health/ready devuelve 503 porque la dependencia config-sync no está disponible",
+        "fuente": "INC-1042"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 27,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "verificar_cita",
+      "argumentos": {
+        "texto": "Readiness probe failed: HTTP probe failed with statuscode: 503",
+        "fuente": "INC-1042"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 28,
+      "tipo": "llm",
+      "agente": "analista"
+    },
+    {
+      "n": 29,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "entregar_diagnostico",
+      "argumentos": {
+        "evidencia_suficiente": false
+      },
+      "estado": "ok",
+      "codigo_error": null
+    }
+  ],
+  "decisiones": [
+    {
+      "numero": 1,
+      "propuesta": "investigador",
+      "motivo": "No hay evidencia recopilada aún. Es necesario reunir hechos del incidente INC-1042 y fragmentos de runbooks relevantes para iniciar el análisis.",
+      "instruccion": "Recopila toda la información disponible sobre el incidente INC-1042: logs de error, timestamps, servicios afectados, cambios recientes asociados. Busca también runbooks relacionados con los síntomas o componentes involucrados en este incidente.",
+      "destino": "investigador",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 2,
+      "propuesta": "investigador",
+      "motivo": "La investigación v1 aportó 2 elementos (INC-1042 e INC-1038) pero aún no tiene fragmentos de runbooks aplicables: la búsqueda falló por base no disponible. Es necesario reintentar la recopilación de runbooks relevantes y completar los hechos del incidente antes de que el analista pueda producir un diagnóstico fundamentado.",
+      "instruccion": "Recopila nuevamente fragmentos de runbooks relacionados con INC-1042 (prioriza búsquedas sobre los síntomas o errores específicos documentados en ese incidente). Si la base sigue no disponible, intenta búsquedas alternativas en documentación de respuesta. Verifica también si INC-1038 aporta contexto adicional sobre la causa raíz.",
+      "destino": "investigador",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 3,
+      "propuesta": "analista",
+      "motivo": "La investigación ha recopilado hechos de los incidentes INC-1042 e INC-1038 en rondas anteriores, pero la última búsqueda de runbooks no devolvió nuevos fragmentos. El analista debe evaluar si la evidencia existente es suficiente para diagnosticar la causa raíz o si requiere una investigación diferente.",
+      "instruccion": "Analiza los incidentes INC-1042 e INC-1038 recopilados. Produce un diagnóstico literal con observaciones del incidente, hipótesis sobre la causa raíz y pasos de remediación citando cualquier contexto disponible. Si la evidencia es insuficiente, especifica qué información falta (ej: logs, métricas, fragmentos de runbook específicos).",
+      "destino": "analista",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 4,
+      "propuesta": null,
+      "motivo": "investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual",
+      "instruccion": "",
+      "destino": "cierre",
+      "regla": "solo cierre es admisible",
+      "causa": "sin_progreso"
+    }
+  ],
+  "contribuciones": [
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 1: investigador — No hay evidencia recopilada aún. Es necesario reunir hechos del incidente INC-1042 y fragmentos de runbooks relevantes para iniciar el análisis."
+    },
+    {
+      "agente": "investigador",
+      "consulta_id": "c1",
+      "accion": "investigar",
+      "estado": "ok",
+      "version": 1,
+      "resumen": "ronda 1: 5 llamada(s) (3 con error); nuevos incidentes: INC-1042, INC-1038; nuevos fragmentos: ninguno"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 2: investigador — La investigación v1 aportó 2 elementos (INC-1042 e INC-1038) pero aún no tiene fragmentos de runbooks aplicables: la búsqueda falló por base no disponible. Es necesario reintentar la recopilación de runbooks relevantes y completar los hechos del incidente antes de que el analista pueda producir un diagnóstico fundamentado."
+    },
+    {
+      "agente": "investigador",
+      "consulta_id": "c1",
+      "accion": "investigar",
+      "estado": "ok",
+      "version": 2,
+      "resumen": "ronda 2: 5 llamada(s) (3 con error); nuevos incidentes: ninguno; nuevos fragmentos: ninguno"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 3: analista — La investigación ha recopilado hechos de los incidentes INC-1042 e INC-1038 en rondas anteriores, pero la última búsqueda de runbooks no devolvió nuevos fragmentos. El analista debe evaluar si la evidencia existente es suficiente para diagnosticar la causa raíz o si requiere una investigación diferente."
+    },
+    {
+      "agente": "analista",
+      "consulta_id": "c1",
+      "accion": "analizar",
+      "estado": "ok",
+      "version": 1,
+      "resumen": "v1 sobre investigación v2: 4 observación(es), 2 hipótesis, 0 paso(s), evidencia suficiente: no; herramientas: cronologia, verificar_cita"
+    },
+    {
+      "agente": "validador",
+      "consulta_id": "c1",
+      "accion": "validar",
+      "estado": "rechazado",
+      "version": 1,
+      "resumen": "rechazado: hipótesis 1: el comando 'az keyvault' no figura en ninguna fuente; hipótesis 2: afirma cambios o transiciones que su evidencia no dice (dejando); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>'); el analista declara que la evidencia no alcanza: Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.; Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad adminis"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 4: cierre — investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual [regla: solo cierre es admisible]"
+    },
+    {
+      "agente": "cierre",
+      "consulta_id": "c1",
+      "accion": "cerrar",
+      "estado": "ok",
+      "version": null,
+      "resumen": "evidencia_insuficiente (evidencia_insuficiente_declarada): el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)"
+    }
+  ],
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1042, INC-1038. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.\n- Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad administrada de config-sync para leer secretos.\n- Logs de config-sync mostrando el intento fallido de acceso al vault y el timestamp exacto.\n- Procedimiento de prueba de acceso y validación tras corrección de permisos.\n- validación: hipótesis 1: el comando 'az keyvault' no figura en ninguna fuente\n- validación: hipótesis 2: afirma cambios o transiciones que su evidencia no dice (dejando); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>')\n- validación: el analista declara que la evidencia no alcanza: Runbook para recuperación de permisos RBAC en Azure Key Vault tras migración de access policies.; Especificación de qué rol RBAC (p.ej., 'Key Vault Secrets Officer') o qué permisos mínimos necesita la identidad administrada de config-sync para leer secretos.; Logs de config-sync mostrando el intento\n- buscar_runbooks falló (base_no_disponible)",
+  "resultado": {
+    "tipo": "evidencia_insuficiente",
+    "causa": "evidencia_insuficiente_declarada",
+    "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+    "fuentes": [],
+    "incidentes": [
+      "INC-1042",
+      "INC-1038"
+    ],
+    "investigacion_version": 2,
+    "diagnostico_version": 1,
+    "seleccion_por_defecto": false
+  },
+  "mensajes_en_hilo": 2,
+  "checkpoint_final": "1f1eff11-11a8-682f-8009-042db93f3181",
+  "pendiente": [],
+  "llamadas_llm": 13,
+  "llamadas_por_agente": {
+    "supervisor": 3,
+    "investigador": 7,
+    "analista": 3
+  },
+  "tokens_entrada": 31945,
+  "tokens_salida": 3474
+}

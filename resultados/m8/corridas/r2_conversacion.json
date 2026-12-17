@@ -1,0 +1,21 @@
+{
+ "conversacion_id": "capstone-guardia",
+ "turnos": [
+  {
+   "turno": 1,
+   "job_id": "1c98c274bcf2448aa064b8378abf16ef",
+   "estado": "DONE",
+   "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+   "tipo": "limite",
+   "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: se alcanzó el máximo de delegaciones o de fallos de un especialista.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, cicd-pipeline-failures.md#0, dns-coredns-fallas.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 2: no está redactada como hipótesis; decir que es probable"
+  },
+  {
+   "turno": 2,
+   "job_id": "7858efac0e6f475cb9afb843868ca0ee",
+   "estado": "DONE",
+   "pregunta": "¿Qué pasos conviene seguir ahora para ese mismo incidente, con referencias?",
+   "tipo": "evidencia_insuficiente",
+   "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el supervisor cerró la consulta sin un diagnóstico aprobado.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, dns-coredns-fallas.md#0, cicd-pipeline-failures.md#0, postgres-conexiones-agotadas.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (dejando)\n- validación: hipótesis 2: «El endpoint /health/ready de checkout-api devuelve 503 mientras config-sync perm» afirma una causa como hecho; redactarla como probable"
+  }
+ ]
+}

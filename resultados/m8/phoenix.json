@@ -1,0 +1,259 @@
+{
+ "proyecto_phoenix": "devops-agent-m8",
+ "fuente": "API REST local de Phoenix (/v1/projects/{proyecto}/spans), resumida por traza",
+ "trazas": [
+  {
+   "trace_id": "7507cf15ea5f3304c49c06697bd27889",
+   "spans": 265,
+   "raiz": [
+    "tarea.ejecucion"
+   ],
+   "job": "1c98c274bcf2448aa064b8378abf16ef",
+   "fase": "ejecucion",
+   "conversacion": "capstone-guardia",
+   "turno": "1",
+   "llm_spans": 21,
+   "llm_errores": 0,
+   "tokens_prompt": 105793,
+   "tokens_completion": 8348,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 197,
+    "TOOL": 32,
+    "LLM": 21,
+    "RETRIEVER": 7,
+    "EMBEDDING": 7
+   },
+   "retriever": [
+    "chroma.retrieve"
+   ],
+   "origenes_hibridos": {},
+   "modo_rag": [
+    "semantico"
+   ],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:15:53.823904+00:00",
+   "fin": "2026-12-04T13:17:27.863588+00:00"
+  },
+  {
+   "trace_id": "3fe9db3438f29165b3ccc2a74559a9bf",
+   "spans": 220,
+   "raiz": [
+    "tarea.ejecucion"
+   ],
+   "job": "7858efac0e6f475cb9afb843868ca0ee",
+   "fase": "ejecucion",
+   "conversacion": "capstone-guardia",
+   "turno": "2",
+   "llm_spans": 17,
+   "llm_errores": 0,
+   "tokens_prompt": 103524,
+   "tokens_completion": 6854,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 167,
+    "LLM": 17,
+    "TOOL": 27,
+    "RETRIEVER": 4,
+    "EMBEDDING": 4
+   },
+   "retriever": [
+    "chroma.retrieve"
+   ],
+   "origenes_hibridos": {},
+   "modo_rag": [
+    "semantico"
+   ],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:17:41.555061+00:00",
+   "fin": "2026-12-04T13:18:56.619296+00:00"
+  },
+  {
+   "trace_id": "d77d7b903eaf5db01b82b0edb1507c96",
+   "spans": 130,
+   "raiz": [
+    "tarea.ejecucion"
+   ],
+   "job": "57e71eb563ad4d428bfd6f743f87ee1f",
+   "fase": "ejecucion",
+   "conversacion": null,
+   "turno": null,
+   "llm_spans": 10,
+   "llm_errores": 0,
+   "tokens_prompt": 34288,
+   "tokens_completion": 3070,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 104,
+    "LLM": 10,
+    "TOOL": 9,
+    "RETRIEVER": 3,
+    "EMBEDDING": 3
+   },
+   "retriever": [
+    "chroma.retrieve"
+   ],
+   "origenes_hibridos": {},
+   "modo_rag": [
+    "semantico"
+   ],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:19:06.935621+00:00",
+   "fin": "2026-12-04T13:19:41.927209+00:00"
+  },
+  {
+   "trace_id": "4a53190bc39b320db673412e7b1c6e51",
+   "spans": 5,
+   "raiz": [
+    "tarea.reanudacion"
+   ],
+   "job": "57e71eb563ad4d428bfd6f743f87ee1f",
+   "fase": "reanudacion",
+   "conversacion": null,
+   "turno": null,
+   "llm_spans": 0,
+   "llm_errores": 0,
+   "tokens_prompt": 0,
+   "tokens_completion": 0,
+   "modelos": [],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 4
+   },
+   "retriever": [],
+   "origenes_hibridos": {},
+   "modo_rag": [],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:19:56.565748+00:00",
+   "fin": "2026-12-04T13:19:56.599951+00:00"
+  },
+  {
+   "trace_id": "10394a8ba1e7e7b9342ec4139dbbd891",
+   "spans": 89,
+   "raiz": [],
+   "job": null,
+   "fase": null,
+   "conversacion": null,
+   "turno": null,
+   "llm_spans": 7,
+   "llm_errores": 0,
+   "tokens_prompt": 24096,
+   "tokens_completion": 1984,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "RETRIEVER": 6,
+    "EMBEDDING": 6,
+    "CHAIN": 61,
+    "TOOL": 9,
+    "LLM": 7
+   },
+   "retriever": [
+    "chroma.retrieve"
+   ],
+   "origenes_hibridos": {},
+   "modo_rag": [
+    "semantico"
+   ],
+   "raiz_estado": null,
+   "raiz_cerrada": false,
+   "inicio": "2026-12-04T13:23:22.227893+00:00",
+   "fin": "2026-12-04T13:23:46.553548+00:00"
+  },
+  {
+   "trace_id": "8c060da3dc98c012663dedfa55562132",
+   "spans": 208,
+   "raiz": [
+    "tarea.recuperacion"
+   ],
+   "job": "23bf3ee5b02a4ad9841ce51a61c37774",
+   "fase": "recuperacion",
+   "conversacion": null,
+   "turno": null,
+   "llm_spans": 16,
+   "llm_errores": 0,
+   "tokens_prompt": 106246,
+   "tokens_completion": 8497,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 154,
+    "LLM": 16,
+    "TOOL": 29,
+    "RETRIEVER": 4,
+    "EMBEDDING": 4
+   },
+   "retriever": [
+    "chroma.retrieve"
+   ],
+   "origenes_hibridos": {},
+   "modo_rag": [
+    "semantico"
+   ],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:24:10.052570+00:00",
+   "fin": "2026-12-04T13:25:36.948432+00:00"
+  },
+  {
+   "trace_id": "a5e23224b277f05916d39c74a0257f52",
+   "spans": 211,
+   "raiz": [
+    "tarea.ejecucion"
+   ],
+   "job": "bc07b635e38d4945b087ffa9531659bf",
+   "fase": "ejecucion",
+   "conversacion": null,
+   "turno": null,
+   "llm_spans": 16,
+   "llm_errores": 0,
+   "tokens_prompt": 75890,
+   "tokens_completion": 7326,
+   "modelos": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "kinds": {
+    "AGENT": 1,
+    "CHAIN": 160,
+    "LLM": 16,
+    "TOOL": 24,
+    "RETRIEVER": 8,
+    "EMBEDDING": 2
+   },
+   "retriever": [
+    "EnsembleRetriever",
+    "FragmentRetrieverAdapter",
+    "LexicalRetriever",
+    "rag.hibrido"
+   ],
+   "origenes_hibridos": {
+    "ambas": 2,
+    "semantica": 2,
+    "lexica": 2
+   },
+   "modo_rag": [
+    "hibrido"
+   ],
+   "raiz_estado": "OK",
+   "raiz_cerrada": true,
+   "inicio": "2026-12-04T13:28:49.167411+00:00",
+   "fin": "2026-12-04T13:30:06.731887+00:00"
+  }
+ ]
+}

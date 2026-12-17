@@ -1,0 +1,628 @@
+{
+  "ejecucion": {
+    "pid": 84364,
+    "huella_codigo": "d3546a81c46b2a62",
+    "proveedor": "anthropic",
+    "modelo": "claude-haiku-4-5"
+  },
+  "thread_id": "verif6-2",
+  "inicio_utc": "2026-12-04T14:42:14Z",
+  "recursion_limit": 24,
+  "checkpoint_recuperado": null,
+  "mensajes_recuperados": 0,
+  "aportes_recuperados": 0,
+  "reanudada": false,
+  "consulta": "Investigá el incidente INC-1060 hasta la causa y proponé los pasos a seguir, con referencias de runbooks.",
+  "pasos": [
+    {
+      "paso": 1,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 1: investigador — No hay evidencia recolectada aún. Es necesario reunir hechos del incidente INC-1060 y fragmentos de runbooks relevantes para establecer la base de un diagnóstico."
+        }
+      ],
+      "decision": {
+        "numero": 1,
+        "propuesta": "investigador",
+        "motivo": "No hay evidencia recolectada aún. Es necesario reunir hechos del incidente INC-1060 y fragmentos de runbooks relevantes para establecer la base de un diagnóstico.",
+        "instruccion": "Investiga el incidente INC-1060: recopila el contexto del incidente (síntomas reportados, timeline, servicios afectados) y busca en los runbooks fragmentos que traten troubleshooting de los síntomas o servicios identificados en INC-1060.",
+        "destino": "investigador",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 2,
+      "nodo": "investigador",
+      "aportes": [
+        {
+          "agente": "investigador",
+          "accion": "investigar",
+          "estado": "ok",
+          "version": 1,
+          "resumen": "ronda 1: 3 llamada(s) (2 con error); nuevos incidentes: INC-1060; nuevos fragmentos: ninguno"
+        }
+      ],
+      "investigacion": {
+        "version": 1,
+        "llamadas": [
+          {
+            "ronda": 1,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1060"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "MirrorMaker 2 lag replicación entre regiones Kafka",
+              "limite": 3
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 1,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "replication-latency-ms-max alto events-stream",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          }
+        ],
+        "incidentes": [
+          "INC-1060"
+        ],
+        "fragmentos": [],
+        "pendientes": [
+          "buscar_runbooks falló (base_no_disponible)"
+        ],
+        "notas": "**Evidencia recopilada:**\n\n**INC-1060** – Retraso en la replicación de Kafka entre regiones (SEV3, abierto desde 2026-11-29 16:40 UTC):\n- **Síntoma**: El lag de MirrorMaker 2 entre dos regiones crece de forma sostenida\n- **Evidencia**: replication-latency-ms-max alcanza 480.000 ms en el tópico `events.orders`\n- **Servicio afectado**: events-stream\n- **Incidentes relacionados**: Ninguno identificado\n- **Cambios recientes**: Ninguno reportado\n\n**Limitación**: La base de runbooks no está disponible, por lo que no pude recuperar fragmentos de procedimientos de troubleshooting para MirrorMaker 2 ni referencias sobre latencia de replicación. La investigación se detiene aquí sin acceso a documentación técnica."
+      }
+    },
+    {
+      "paso": 3,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 2: investigador — La investigación v1 recolectó datos del incidente INC-1060 pero la búsqueda de runbooks falló por indisponibilidad de base. Es necesario reintentar la búsqueda de fragmentos de runbooks relevantes y profundizar en los hechos del incidente para que el analista disponga de evidencia suficiente."
+        }
+      ],
+      "decision": {
+        "numero": 2,
+        "propuesta": "investigador",
+        "motivo": "La investigación v1 recolectó datos del incidente INC-1060 pero la búsqueda de runbooks falló por indisponibilidad de base. Es necesario reintentar la búsqueda de fragmentos de runbooks relevantes y profundizar en los hechos del incidente para que el analista disponga de evidencia suficiente.",
+        "instruccion": "Recolectá nuevamente los hechos completos del incidente INC-1060 (síntomas, timeline, servicios afectados, logs relevantes) e intentá localizar fragmentos de runbooks sobre diagnóstico de causas raíz, remedición y pasos post-incidente. Especificá qué runbooks cubren la tipología del incidente.",
+        "destino": "investigador",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 4,
+      "nodo": "investigador",
+      "aportes": [
+        {
+          "agente": "investigador",
+          "accion": "investigar",
+          "estado": "ok",
+          "version": 2,
+          "resumen": "ronda 2: 3 llamada(s) (2 con error); nuevos incidentes: ninguno; nuevos fragmentos: ninguno"
+        }
+      ],
+      "investigacion": {
+        "version": 2,
+        "llamadas": [
+          {
+            "ronda": 2,
+            "herramienta": "obtener_incidente",
+            "argumentos": {
+              "incidente_id": "INC-1060"
+            },
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 2,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "diagnóstico causa raíz incidente",
+              "limite": 2
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          },
+          {
+            "ronda": 2,
+            "herramienta": "buscar_runbooks",
+            "argumentos": {
+              "consulta": "MirrorMaker 2 replicación Kafka lag retraso",
+              "limite": 3
+            },
+            "estado": "error",
+            "codigo_error": "base_no_disponible"
+          }
+        ],
+        "incidentes": [
+          "INC-1060"
+        ],
+        "fragmentos": [],
+        "pendientes": [
+          "buscar_runbooks falló (base_no_disponible)"
+        ],
+        "notas": "**Evidencia recolectada:**\n\n✓ **INC-1060 — Hechos completos:**\n- **Servicio:** events-stream (Kafka)\n- **Severidad:** SEV3\n- **Síntoma:** Lag de MirrorMaker 2 crece sostenidamente entre regiones\n- **Evidencia:** replication-latency-ms-max = 480 segundos en tópico events.orders\n- **Timeline:** Inicio 2026-11-29 16:40 UTC\n- **Estado:** Abierto, sin cambios recientes listados\n- **Tipología:** Replicación inter-regional de eventos, latencia de espejo\n\n✗ **Runbooks:** La base de runbooks no está disponible (error `base_no_disponible` en ambos intentos). No hay fragmentos sobre diagnóstico de MirrorMaker, remedición o procedimientos post-incidente.\n\n**Resumen:** Recolecté los hechos completos del incidente INC-1060 (retraso sostenido en replicación Kafka con latencia de 480s). Intenté localizar runbooks sobre diagnóstico de causas raíz y remedición en dos búsquedas, pero la base de runbooks está indisponible. Sin acceso a documentación de procedimientos, no puedo proporcionar ni diagnóstico ni pasos siguientes."
+      }
+    },
+    {
+      "paso": 5,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 3: analista — La investigación v2 no aportó elementos nuevos y la búsqueda de runbooks falló por indisponibilidad de base. Es momento de que el analista evalúe la suficiencia de los datos del incidente INC-1060 ya recolectados en v1 y determine si es posible producir un diagnóstico o si requiere investigación adicional con otra estrategia."
+        }
+      ],
+      "decision": {
+        "numero": 3,
+        "propuesta": "analista",
+        "motivo": "La investigación v2 no aportó elementos nuevos y la búsqueda de runbooks falló por indisponibilidad de base. Es momento de que el analista evalúe la suficiencia de los datos del incidente INC-1060 ya recolectados en v1 y determine si es posible producir un diagnóstico o si requiere investigación adicional con otra estrategia.",
+        "instruccion": "Analiza los datos del incidente INC-1060 recolectados en la ronda anterior. Produce un diagnóstico con observaciones literales, hipótesis de causa y pasos de resolución citando cualquier runbook disponible. Si la evidencia es insuficiente, especifica qué información falta (tipo de error, logs, métricas, runbooks temáticos concretos) para completar el diagnóstico.",
+        "destino": "analista",
+        "regla": null,
+        "causa": null
+      }
+    },
+    {
+      "paso": 6,
+      "nodo": "analista",
+      "aportes": [
+        {
+          "agente": "analista",
+          "accion": "analizar",
+          "estado": "ok",
+          "version": 1,
+          "resumen": "v1 sobre investigación v2: 2 observación(es), 1 hipótesis, 0 paso(s), evidencia suficiente: no; herramientas: cronologia"
+        }
+      ],
+      "diagnostico": {
+        "version": 1,
+        "basado_en_investigacion": 2,
+        "llamadas": [
+          {
+            "ronda": 1,
+            "herramienta": "cronologia",
+            "argumentos": {},
+            "estado": "ok",
+            "codigo_error": null
+          },
+          {
+            "ronda": 1,
+            "herramienta": "entregar_diagnostico",
+            "argumentos": {
+              "evidencia_suficiente": false
+            },
+            "estado": "ok",
+            "codigo_error": null
+          }
+        ],
+        "observaciones": [
+          {
+            "texto": "El lag de MirrorMaker 2 entre las dos regiones crece de forma sostenida",
+            "fuente": "INC-1060"
+          },
+          {
+            "texto": "replication-latency-ms-max: 480000 en el tópico events.orders",
+            "fuente": "INC-1060"
+          }
+        ],
+        "hipotesis": [
+          {
+            "texto": "El crecimiento sostenido del lag de replicación entre regiones probablemente indica un cuello de botella en la canalización de MirrorMaker 2, posiblemente por capacidad insuficiente, limitación de red, problemas en el clúster destino o degradación del rendimiento de los conectores.",
+            "fuentes": [
+              "INC-1060"
+            ],
+            "confianza": "baja"
+          }
+        ],
+        "pasos": [],
+        "limitaciones": [
+          "No hay runbooks disponibles para guiar el diagnóstico y la resolución de problemas de replicación de Kafka.",
+          "No se dispone de logs del MirrorMaker 2 que muestren errores, excepciones o bloqueos en los conectores.",
+          "Faltan métricas del estado de los conectores (tareas activas, pausadas, fallidas) y del clúster Kafka destino (CPU, memoria, disponibilidad de brokers).",
+          "No hay información sobre cambios recientes en configuración de MirrorMaker, topología de red o carga de producción.",
+          "No se conoce la velocidad de ingesta en el tópico origen ni la tasa de consumo del MirrorMaker para determinar si es un problema de producción o consumo."
+        ],
+        "evidencia_suficiente": false,
+        "faltantes": [
+          "Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).",
+          "Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.",
+          "Métricas de los conectores: número de tareas activas/pausadas/fallidas y tasa de procesamiento de registros por segundo.",
+          "Estado del clúster Kafka destino: disponibilidad de brokers, CPU, memoria y latencia de particiones líderes."
+        ]
+      }
+    },
+    {
+      "paso": 7,
+      "nodo": "validador",
+      "aportes": [
+        {
+          "agente": "validador",
+          "accion": "validar",
+          "estado": "rechazado",
+          "version": 1,
+          "resumen": "rechazado: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (degrad); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>'); el analista declara que la evidencia no alcanza: Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).; Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.; Métricas de los conectores: número"
+        }
+      ],
+      "validacion": {
+        "consulta_id": "c1",
+        "diagnostico_version": 1,
+        "investigacion_version": 2,
+        "aprobado": false,
+        "problemas": [
+          "hipótesis 1: afirma cambios o transiciones que su evidencia no dice (degrad); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>')",
+          "el analista declara que la evidencia no alcanza: Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).; Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.; Métricas de los conectores: número de tareas act"
+        ]
+      }
+    },
+    {
+      "paso": 8,
+      "nodo": "supervisor",
+      "aportes": [
+        {
+          "agente": "supervisor",
+          "accion": "decidir",
+          "estado": "ok",
+          "version": null,
+          "resumen": "decisión 4: cierre — investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual [regla: solo cierre es admisible]"
+        }
+      ],
+      "decision": {
+        "numero": 4,
+        "propuesta": null,
+        "motivo": "investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual",
+        "instruccion": "",
+        "destino": "cierre",
+        "regla": "solo cierre es admisible",
+        "causa": "sin_progreso"
+      }
+    },
+    {
+      "paso": 9,
+      "nodo": "cierre",
+      "aportes": [
+        {
+          "agente": "cierre",
+          "accion": "cerrar",
+          "estado": "ok",
+          "version": null,
+          "resumen": "evidencia_insuficiente (evidencia_insuficiente_declarada): el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)"
+        }
+      ],
+      "resultado": {
+        "tipo": "evidencia_insuficiente",
+        "causa": "evidencia_insuficiente_declarada",
+        "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+        "fuentes": [],
+        "incidentes": [
+          "INC-1060"
+        ],
+        "investigacion_version": 2,
+        "diagnostico_version": 1,
+        "seleccion_por_defecto": false
+      }
+    }
+  ],
+  "consulta_id": "c1",
+  "ruta": [
+    "supervisor",
+    "investigador",
+    "supervisor",
+    "investigador",
+    "supervisor",
+    "analista",
+    "validador",
+    "supervisor",
+    "cierre"
+  ],
+  "eventos": [
+    {
+      "n": 1,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 2,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 3,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1060"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 4,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 5,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "MirrorMaker 2 lag replicación entre regiones Kafka",
+        "limite": 3
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 6,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "replication-latency-ms-max alto events-stream",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 7,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 8,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 9,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 10,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "obtener_incidente",
+      "argumentos": {
+        "incidente_id": "INC-1060"
+      },
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 11,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "diagnóstico causa raíz incidente",
+        "limite": 2
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 12,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 13,
+      "tipo": "herramienta",
+      "agente": "investigador",
+      "herramienta": "buscar_runbooks",
+      "argumentos": {
+        "consulta": "MirrorMaker 2 replicación Kafka lag retraso",
+        "limite": 3
+      },
+      "estado": "error",
+      "codigo_error": "base_no_disponible"
+    },
+    {
+      "n": 14,
+      "tipo": "llm",
+      "agente": "investigador"
+    },
+    {
+      "n": 15,
+      "tipo": "llm",
+      "agente": "supervisor"
+    },
+    {
+      "n": 16,
+      "tipo": "llm",
+      "agente": "analista"
+    },
+    {
+      "n": 17,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "cronologia",
+      "argumentos": {},
+      "estado": "ok",
+      "codigo_error": null
+    },
+    {
+      "n": 18,
+      "tipo": "llm",
+      "agente": "analista"
+    },
+    {
+      "n": 19,
+      "tipo": "herramienta",
+      "agente": "analista",
+      "herramienta": "entregar_diagnostico",
+      "argumentos": {
+        "evidencia_suficiente": false
+      },
+      "estado": "ok",
+      "codigo_error": null
+    }
+  ],
+  "decisiones": [
+    {
+      "numero": 1,
+      "propuesta": "investigador",
+      "motivo": "No hay evidencia recolectada aún. Es necesario reunir hechos del incidente INC-1060 y fragmentos de runbooks relevantes para establecer la base de un diagnóstico.",
+      "instruccion": "Investiga el incidente INC-1060: recopila el contexto del incidente (síntomas reportados, timeline, servicios afectados) y busca en los runbooks fragmentos que traten troubleshooting de los síntomas o servicios identificados en INC-1060.",
+      "destino": "investigador",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 2,
+      "propuesta": "investigador",
+      "motivo": "La investigación v1 recolectó datos del incidente INC-1060 pero la búsqueda de runbooks falló por indisponibilidad de base. Es necesario reintentar la búsqueda de fragmentos de runbooks relevantes y profundizar en los hechos del incidente para que el analista disponga de evidencia suficiente.",
+      "instruccion": "Recolectá nuevamente los hechos completos del incidente INC-1060 (síntomas, timeline, servicios afectados, logs relevantes) e intentá localizar fragmentos de runbooks sobre diagnóstico de causas raíz, remedición y pasos post-incidente. Especificá qué runbooks cubren la tipología del incidente.",
+      "destino": "investigador",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 3,
+      "propuesta": "analista",
+      "motivo": "La investigación v2 no aportó elementos nuevos y la búsqueda de runbooks falló por indisponibilidad de base. Es momento de que el analista evalúe la suficiencia de los datos del incidente INC-1060 ya recolectados en v1 y determine si es posible producir un diagnóstico o si requiere investigación adicional con otra estrategia.",
+      "instruccion": "Analiza los datos del incidente INC-1060 recolectados en la ronda anterior. Produce un diagnóstico con observaciones literales, hipótesis de causa y pasos de resolución citando cualquier runbook disponible. Si la evidencia es insuficiente, especifica qué información falta (tipo de error, logs, métricas, runbooks temáticos concretos) para completar el diagnóstico.",
+      "destino": "analista",
+      "regla": null,
+      "causa": null
+    },
+    {
+      "numero": 4,
+      "propuesta": null,
+      "motivo": "investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual",
+      "instruccion": "",
+      "destino": "cierre",
+      "regla": "solo cierre es admisible",
+      "causa": "sin_progreso"
+    }
+  ],
+  "contribuciones": [
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 1: investigador — No hay evidencia recolectada aún. Es necesario reunir hechos del incidente INC-1060 y fragmentos de runbooks relevantes para establecer la base de un diagnóstico."
+    },
+    {
+      "agente": "investigador",
+      "consulta_id": "c1",
+      "accion": "investigar",
+      "estado": "ok",
+      "version": 1,
+      "resumen": "ronda 1: 3 llamada(s) (2 con error); nuevos incidentes: INC-1060; nuevos fragmentos: ninguno"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 2: investigador — La investigación v1 recolectó datos del incidente INC-1060 pero la búsqueda de runbooks falló por indisponibilidad de base. Es necesario reintentar la búsqueda de fragmentos de runbooks relevantes y profundizar en los hechos del incidente para que el analista disponga de evidencia suficiente."
+    },
+    {
+      "agente": "investigador",
+      "consulta_id": "c1",
+      "accion": "investigar",
+      "estado": "ok",
+      "version": 2,
+      "resumen": "ronda 2: 3 llamada(s) (2 con error); nuevos incidentes: ninguno; nuevos fragmentos: ninguno"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 3: analista — La investigación v2 no aportó elementos nuevos y la búsqueda de runbooks falló por indisponibilidad de base. Es momento de que el analista evalúe la suficiencia de los datos del incidente INC-1060 ya recolectados en v1 y determine si es posible producir un diagnóstico o si requiere investigación adicional con otra estrategia."
+    },
+    {
+      "agente": "analista",
+      "consulta_id": "c1",
+      "accion": "analizar",
+      "estado": "ok",
+      "version": 1,
+      "resumen": "v1 sobre investigación v2: 2 observación(es), 1 hipótesis, 0 paso(s), evidencia suficiente: no; herramientas: cronologia"
+    },
+    {
+      "agente": "validador",
+      "consulta_id": "c1",
+      "accion": "validar",
+      "estado": "rechazado",
+      "version": 1,
+      "resumen": "rechazado: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (degrad); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>'); el analista declara que la evidencia no alcanza: Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).; Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.; Métricas de los conectores: número"
+    },
+    {
+      "agente": "supervisor",
+      "consulta_id": "c1",
+      "accion": "decidir",
+      "estado": "ok",
+      "version": null,
+      "resumen": "decisión 4: cierre — investigador: la última investigación no aportó evidencia nueva; analista: la evidencia no cambió desde que el analista la declaró insuficiente; sintetizador: no hay un diagnóstico aprobado sobre la investigación actual [regla: solo cierre es admisible]"
+    },
+    {
+      "agente": "cierre",
+      "consulta_id": "c1",
+      "accion": "cerrar",
+      "estado": "ok",
+      "version": null,
+      "resumen": "evidencia_insuficiente (evidencia_insuficiente_declarada): el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)"
+    }
+  ],
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva.\nEvidencia reunida: INC-1060. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).\n- Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.\n- Métricas de los conectores: número de tareas activas/pausadas/fallidas y tasa de procesamiento de registros por segundo.\n- Estado del clúster Kafka destino: disponibilidad de brokers, CPU, memoria y latencia de particiones líderes.\n- validación: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (degrad); 'probablemente' no alcanza: describir el estado y el cambio con las palabras de la evidencia (por ejemplo, 'tras <cambio citado>, <componente> probablemente <estado citado>')\n- validación: el analista declara que la evidencia no alcanza: Runbook específico para troubleshooting de MirrorMaker 2 (diagnóstico de lag, estados de conectores, recuperación).; Logs de error del servicio MirrorMaker 2 de las últimas 2 horas (desde el inicio del incidente) para detectar excepciones o bloqueos.; Métricas de los conectores: número de tareas act\n- buscar_runbooks falló (base_no_disponible)",
+  "resultado": {
+    "tipo": "evidencia_insuficiente",
+    "causa": "evidencia_insuficiente_declarada",
+    "motivo": "el analista concluyó que la evidencia reunida no alcanza y no queda una búsqueda que pueda aportar evidencia nueva (solo cierre es admisible)",
+    "fuentes": [],
+    "incidentes": [
+      "INC-1060"
+    ],
+    "investigacion_version": 2,
+    "diagnostico_version": 1,
+    "seleccion_por_defecto": false
+  },
+  "mensajes_en_hilo": 2,
+  "checkpoint_final": "1f1eff0f-7933-66c3-8009-5a40e0a7e6ab",
+  "pendiente": [],
+  "llamadas_llm": 11,
+  "llamadas_por_agente": {
+    "supervisor": 3,
+    "investigador": 6,
+    "analista": 2
+  },
+  "tokens_entrada": 22944,
+  "tokens_salida": 2619
+}

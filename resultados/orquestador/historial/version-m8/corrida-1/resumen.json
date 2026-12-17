@@ -1,0 +1,74 @@
+{
+  "ok": false,
+  "modelos": [
+    "claude-haiku-4-5"
+  ],
+  "huellas_codigo": {
+    "c_sin_evidencia": "d3546a81c46b2a62",
+    "a_delegacion": "d3546a81c46b2a62"
+  },
+  "llamadas_llm": 24,
+  "tokens_entrada": 54889,
+  "tokens_salida": 6093,
+  "llamadas_por_caso": {
+    "c_sin_evidencia": 11,
+    "a_delegacion": 13
+  },
+  "costo_estimado_usd": 0.0854,
+  "refinamiento_observado": {
+    "c_sin_evidencia": [
+      "investigador"
+    ],
+    "a_delegacion": [
+      "investigador"
+    ]
+  },
+  "aserciones_de_la_corrida": {
+    "refinamiento_real_observado": true
+  },
+  "casos": {
+    "c_sin_evidencia": {
+      "ok": true,
+      "aserciones": {
+        "supervisor_decide_con_el_modelo": true,
+        "aportes_atribuidos": true,
+        "investigador_uso_herramientas": true,
+        "terminacion_acotada_sin_agotar_topes": true,
+        "sin_consulta_pendiente": true,
+        "busco_en_los_runbooks": true,
+        "cierre_de_dominio_por_evidencia_insuficiente": true,
+        "el_analista_reconoce_la_insuficiencia": true,
+        "sin_sintesis": true,
+        "respuesta_de_cierre": true
+      }
+    },
+    "a_delegacion": {
+      "ok": false,
+      "aserciones": {
+        "supervisor_decide_con_el_modelo": true,
+        "aportes_atribuidos": true,
+        "investigador_uso_herramientas": true,
+        "terminacion_acotada_sin_agotar_topes": true,
+        "sin_consulta_pendiente": true,
+        "hilo_aislado": true,
+        "ambos_especialistas_aportan": true,
+        "busca_runbooks": false,
+        "analista_usa_sus_herramientas": true,
+        "validado_antes_de_sintetizar": false,
+        "respuesta_validada": false,
+        "cita_el_runbook_de_la_causa": false,
+        "contiene_el_rol_del_runbook": false,
+        "estructura_y_hechos_literales": false,
+        "comandos_en_las_fuentes": true,
+        "hipotesis_rotuladas_como_no_confirmadas": false,
+        "sin_cambios_ni_transiciones_no_observados": false
+      }
+    },
+    "b_reinicio": {
+      "ok": false,
+      "aserciones": {
+        "sin_error": false
+      }
+    }
+  }
+}

@@ -1,0 +1,231 @@
+{
+ "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:27:38.608Z",
+ "actualizado_en": "2026-12-04T15:28:37.023Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1051 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": "reiniciar_despliegue",
+  "incidente": "INC-1051",
+  "conversacion_id": null
+ },
+ "worker": null,
+ "ejecucion": "908f3d127c4b-1-f3f728/40b09a7f1c804b4f9f8cf7168719d09a",
+ "conversacion": null,
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «FATAL: sorry, too many clients already» [INC-1051]; «180 conexiones de orders-api en estado idle in transaction» [INC-1051]; «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): Es probable que orders-api no cierre correctamente las transacciones dentro de su pool de conexiones, causando que muchas permanezcan en estado «idle in transaction» tras el escalado. Esto es consistente con el diagnóstico del runbook que señala que «muchas en idle in transaction indican transacciones que la aplicación no cierra». [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se dispone del valor actual de max_connections en PostgreSQL, necesario para confirmar si la suma 12 × 20 = 240 conexiones supera el límite.\n- No se confirma si orders-api es el único servicio consumiendo conexiones o si hay otros servicios contribuyendo al agotamiento.\n- El fragmento menciona PgBouncer como solución estructural pero no hay evidencia sobre la viabilidad de implementarlo en el entorno de producción actual.\n- No hay registros de logs de aplicación que confirmen la causa raíz de por qué las transacciones quedan en estado idle in transaction.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "postgres-conexiones-agotadas.md#0"
+   ],
+   "incidentes": [
+    "INC-1051"
+   ],
+   "investigacion_version": 1,
+   "diagnostico_version": 1,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R4",
+   "nivel": "critico",
+   "requiere_aprobacion": true,
+   "motivo": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+   "propuesta": {
+    "accion": "reiniciar_despliegue",
+    "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+    "incidente": "INC-1051",
+    "servicio": "orders-api",
+    "entorno": "produccion",
+    "severidad": "SEV2",
+    "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+    "simulada": true
+   }
+  },
+  "accion": {
+   "estado": "ejecutada",
+   "motivo": null,
+   "efecto": {
+    "job_id": "b0a85b641a084d369fb20fd5a6b01199",
+    "accion": "reiniciar_despliegue",
+    "servicio": "orders-api",
+    "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+    "aprobado_por": "oncall-demo",
+    "ejecutado_en": "2026-12-04T15:28:37.017Z",
+    "simulada": true,
+    "repetido": false
+   }
+  }
+ },
+ "aprobacion": {
+  "accion_propuesta": {
+   "accion": "reiniciar_despliegue",
+   "descripcion": "Reiniciar los pods del despliegue del servicio (rollout restart)",
+   "incidente": "INC-1051",
+   "servicio": "orders-api",
+   "entorno": "produccion",
+   "severidad": "SEV2",
+   "comando_simulado": "kubectl rollout restart deployment/orders-api -n produccion",
+   "simulada": true
+  },
+  "riesgo": {
+   "nivel": "critico",
+   "regla": "R4",
+   "motivo": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana",
+   "politica": "riesgo-v1"
+  },
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "fuentes": [
+    "postgres-conexiones-agotadas.md#0"
+   ],
+   "respuesta": "**Resumen.** Hechos observados: «FATAL: sorry, too many clients already» [INC-1051]; «180 conexiones de orders-api en estado idle in transaction» [INC-1051]; «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]. Hipótesis principal, no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]. Pasos prioritarios: (1) Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0] (2) Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0] (3) Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n\n## Hechos\n- «FATAL: sorry, too many clients already» [INC-1051]\n- «180 conexiones de orders-api en estado idle in transaction» [INC-1051]\n- «orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica» [INC-1051]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): El incremento de réplicas de 4 a 12 (multiplicación por 3) combinado con un pool de 20 conexiones por réplica probablemente generó una demanda de 240 conexiones totales (12 × 20), lo que probablemente saturó el límite máximo de conexiones configurado en PostgreSQL. La presencia de 180 conexiones en estado «idle in transaction» sugiere que probablemente transacciones no cerradas por la aplicación están reteniendo conexiones innecesariamente, agravando el agotamiento. [INC-1051] [postgres-conexiones-agotadas.md#0]\n- Hipótesis no confirmada (confianza media): Es probable que orders-api no cierre correctamente las transacciones dentro de su pool de conexiones, causando que muchas permanezcan en estado «idle in transaction» tras el escalado. Esto es consistente con el diagnóstico del runbook que señala que «muchas en idle in transaction indican transacciones que la aplicación no cierra». [INC-1051] [postgres-conexiones-agotadas.md#0]\n\n## Pasos\n1. Contar conexiones por origen. Con un usuario de administración: SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC; [postgres-conexiones-agotadas.md#0]\n2. Comparar con el límite. SHOW max_connections; muestra el máximo configurado. La suma de los pools de todas las réplicas de todos los servicios no debe superarlo. [postgres-conexiones-agotadas.md#0]\n3. Reducir el tamaño máximo del pool en cada réplica: con 10 réplicas y un pool de 20, el servicio puede abrir 200 conexiones. [postgres-conexiones-agotadas.md#0]\n4. Terminar sesiones idle in transaction antiguas con pg_terminate_backend(pid), después de identificar a qué servicio pertenecen. [postgres-conexiones-agotadas.md#0]\n5. Configurar idle_in_transaction_session_timeout para que el servidor cierre esas sesiones automáticamente. [postgres-conexiones-agotadas.md#0]\n\n## Limitaciones\n- No se dispone del valor actual de max_connections en PostgreSQL, necesario para confirmar si la suma 12 × 20 = 240 conexiones supera el límite.\n- No se confirma si orders-api es el único servicio consumiendo conexiones o si hay otros servicios contribuyendo al agotamiento.\n- El fragmento menciona PgBouncer como solución estructural pero no hay evidencia sobre la viabilidad de implementarlo en el entorno de producción actual.\n- No hay registros de logs de aplicación que confirmen la causa raíz de por qué las transacciones quedan en estado idle in transaction."
+  },
+  "hechos_del_incidente": {
+   "id": "INC-1051",
+   "titulo": "orders-api no puede abrir conexiones a PostgreSQL",
+   "sintomas": [
+    "Errores al conectarse a la base de datos desde todas las réplicas de orders-api"
+   ],
+   "evidencia": [
+    "FATAL: sorry, too many clients already",
+    "pg_stat_activity: 180 conexiones de orders-api en estado idle in transaction"
+   ],
+   "cambios_recientes": [
+    "2026-11-29 09:10 UTC: orders-api escaló de 4 a 12 réplicas, con un pool de 20 por réplica"
+   ]
+  },
+  "cifras_no_verificadas": [
+   "1",
+   "2",
+   "3",
+   "10",
+   "200",
+   "240"
+  ],
+  "procedencia_cifras": [
+   {
+    "cifra": "1",
+    "origen": "runbook",
+    "detalle": "postgres-conexiones-agotadas.md#0"
+   },
+   {
+    "cifra": "2",
+    "origen": "runbook",
+    "detalle": "postgres-conexiones-agotadas.md#0"
+   },
+   {
+    "cifra": "3",
+    "origen": "runbook",
+    "detalle": "postgres-conexiones-agotadas.md#0"
+   },
+   {
+    "cifra": "10",
+    "origen": "runbook",
+    "detalle": "postgres-conexiones-agotadas.md#0"
+   },
+   {
+    "cifra": "200",
+    "origen": "runbook",
+    "detalle": "postgres-conexiones-agotadas.md#0"
+   },
+   {
+    "cifra": "240",
+    "origen": "producto",
+    "detalle": "12 x 20"
+   }
+  ],
+  "instrucciones": "POST /tasks/{job_id}/approve con {\"aprobado\": true|false, \"operador\": \"...\"}"
+ },
+ "decision": {
+  "aprobado": true,
+  "operador": "oncall-demo",
+  "comentario": "verificación local",
+  "decidido_en": "2026-12-04T15:28:36.983Z"
+ },
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": "2026-12-04T15:28:11.921Z",
+ "metricas": {
+  "espera_en_cola_ms": 2.0,
+  "ejecucion_ms": 33347.0,
+  "espera_aprobacion_ms": 25062.0,
+  "espera_reanudacion_ms": 3.0,
+  "total_ms": 58415.0,
+  "llamadas_llm": 9,
+  "tokens_entrada": 22104,
+  "tokens_salida": 3080,
+  "costo_estimado_usd": 0.037504,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "908f3d127c4b-1-369006",
+    "inicio": "2026-12-04T15:27:38.610Z",
+    "fin": "2026-12-04T15:28:11.921Z",
+    "duracion_ms": 33311.0,
+    "trace_id": "d88c200b5e75b85e07fb1318d97ffd55",
+    "llamadas_llm": 9,
+    "llamadas_por_agente": {
+     "supervisor": 3,
+     "investigador": 3,
+     "analista": 2,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 22104,
+    "tokens_salida": 3080,
+    "costo_estimado_usd": 0.037504
+   },
+   {
+    "fase": "reanudacion",
+    "worker": "908f3d127c4b-1-f3f728",
+    "inicio": "2026-12-04T15:28:36.986Z",
+    "fin": "2026-12-04T15:28:37.022Z",
+    "duracion_ms": 36.0,
+    "trace_id": "08823a45a2e46084a09ebe19e7bd63d7",
+    "llamadas_llm": 0,
+    "llamadas_por_agente": {},
+    "errores_llm": 0,
+    "tokens_entrada": 0,
+    "tokens_salida": 0,
+    "costo_estimado_usd": 0.0
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:27:38.608Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:27:38.610Z",
+   "detalle": "908f3d127c4b-1-369006"
+  },
+  {
+   "estado": "WAITING_APPROVAL",
+   "en": "2026-12-04T15:28:11.921Z",
+   "detalle": "'reiniciar_despliegue' modifica el servicio orders-api en produccion (incidente SEV2): requiere aprobación humana"
+  },
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:28:36.983Z",
+   "detalle": "aprobada por oncall-demo"
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:28:36.985Z",
+   "detalle": "908f3d127c4b-1-f3f728"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:28:37.023Z",
+   "detalle": "ejecutada"
+  }
+ ]
+}

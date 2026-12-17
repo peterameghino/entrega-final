@@ -1,0 +1,101 @@
+{
+ "job_id": "f342065a7c404eb482827ccff5b055ca",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T15:29:02.001Z",
+ "actualizado_en": "2026-12-04T15:30:17.552Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1038 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": null
+ },
+ "worker": null,
+ "ejecucion": "b34128663afe-1-daaf80/cca5c702f5a742afaa9d4b1455516aa4",
+ "conversacion": null,
+ "resultado": {
+  "respuesta": "**Resumen.** Hechos observados: «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]; «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]; «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]. Hipótesis principal, no confirmada (confianza alta): Tras el cambio de INC-1038 en el que el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC, es probable que la identidad administrada de config-sync quedara sin permisos para leer secretos. Aunque tiene asignado el rol Reader, este rol solo permite ver metadatos del recurso y no el valor de los secretos. Con el modelo RBAC, una política de acceso anterior no tiene efecto. [INC-1038] [keyvault-acceso-denegado.md#0]. Pasos prioritarios: (1) Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0] (2) Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0] (3) El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base. [aks-readiness-probe.md#0]\n\n## Hechos\n- «az keyvault secret show: 403 Forbidden, code ForbiddenByRbac» [INC-1038]\n- «La identidad administrada de config-sync tiene solo el rol Reader sobre el vault kv-checkout-demo» [INC-1038]\n- «el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC» [INC-1038]\n- «Readiness probe failed: HTTP probe failed with statuscode: 503» [INC-1042]\n- «/health/ready devuelve 503 porque la dependencia config-sync no está disponible» [INC-1042]\n\n## Hipótesis\n- Hipótesis no confirmada (confianza alta): Tras el cambio de INC-1038 en el que el vault kv-checkout-demo pasó de access policies al modelo de permisos RBAC, es probable que la identidad administrada de config-sync quedara sin permisos para leer secretos. Aunque tiene asignado el rol Reader, este rol solo permite ver metadatos del recurso y no el valor de los secretos. Con el modelo RBAC, una política de acceso anterior no tiene efecto. [INC-1038] [keyvault-acceso-denegado.md#0]\n- Hipótesis no confirmada (confianza alta): config-sync no puede arrancar porque no puede leer sus secretos desde Key Vault con el error ForbiddenByRbac. Es probable que necesite el rol Key Vault Secrets User sobre el vault kv-checkout-demo para que pueda acceder a los valores de los secretos. [INC-1038] [keyvault-acceso-denegado.md#0]\n- Hipótesis no confirmada (confianza alta): Es probable que INC-1042 sea una consecuencia de INC-1038: como config-sync no está disponible, el endpoint /health/ready de checkout-api devuelve 503, la readiness probe falla y los pods no reciben tráfico aunque estén Running. El Ingress responde 503 porque no hay endpoints disponibles. [INC-1038] [INC-1042] [aks-readiness-probe.md#0]\n\n## Pasos\n1. Asignar el rol mínimo necesario a la identidad correcta: `az role assignment create --role \"Key Vault Secrets User\" --assignee <object-id> --scope <id-del-vault>`. [keyvault-acceso-denegado.md#0]\n2. Las asignaciones de rol pueden tardar algunos minutos en propagarse: reintentar con espera antes de escalar. [keyvault-acceso-denegado.md#0]\n3. El incidente se considera resuelto cuando todas las réplicas muestran `READY 1/1` durante 15 minutos, el Service tiene endpoints y la tasa de errores 5xx del Ingress vuelve a la línea base. [aks-readiness-probe.md#0]\n\n## Limitaciones\n- No se dispone del object-id exacto de la identidad administrada de config-sync; es necesario obtenerlo para ejecutar la asignación de rol.\n- No se dispone del id completo del vault kv-checkout-demo; es necesario para la asignación de rol.\n- No se confirma si hay bloqueos de red o del firewall del vault que también pudieran contribuir al acceso denegado.",
+  "diagnostico": {
+   "tipo": "validada",
+   "causa": "diagnostico_aprobado",
+   "motivo": "diagnóstico aprobado por el validador",
+   "fuentes": [
+    "keyvault-acceso-denegado.md#0",
+    "aks-readiness-probe.md#0"
+   ],
+   "incidentes": [
+    "INC-1038",
+    "INC-1042"
+   ],
+   "investigacion_version": 2,
+   "diagnostico_version": 2,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": null,
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 2.0,
+  "ejecucion_ms": 75548.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 75551.0,
+  "llamadas_llm": 19,
+  "tokens_entrada": 100334,
+  "tokens_salida": 6701,
+  "costo_estimado_usd": 0.133839,
+  "segmentos": [
+   {
+    "fase": "ejecucion",
+    "worker": "b34128663afe-1-daaf80",
+    "inicio": "2026-12-04T15:29:02.003Z",
+    "fin": "2026-12-04T15:30:17.551Z",
+    "duracion_ms": 75548.0,
+    "trace_id": "ee6efe8c472034fa75269541566ce6e8",
+    "llamadas_llm": 19,
+    "llamadas_por_agente": {
+     "supervisor": 5,
+     "investigador": 8,
+     "analista": 5,
+     "sintetizador": 1
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 100334,
+    "tokens_salida": 6701,
+    "costo_estimado_usd": 0.133839
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T15:29:02.001Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T15:29:02.003Z",
+   "detalle": "b34128663afe-1-daaf80"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T15:30:17.552Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}

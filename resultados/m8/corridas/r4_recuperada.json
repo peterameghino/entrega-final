@@ -1,0 +1,114 @@
+{
+ "job_id": "23bf3ee5b02a4ad9841ce51a61c37774",
+ "estado": "DONE",
+ "creado_en": "2026-12-04T13:23:22.200Z",
+ "actualizado_en": "2026-12-04T13:25:36.949Z",
+ "solicitud": {
+  "pregunta": "Investigá el incidente INC-1042 hasta la causa raíz y proponé los pasos a seguir, con referencias.",
+  "accion": null,
+  "incidente": null,
+  "conversacion_id": null
+ },
+ "worker": null,
+ "conversacion": null,
+ "resultado": {
+  "respuesta": "No hay evidencia suficiente para dar un diagnóstico validado de esta consulta.\n\nMotivo: el supervisor cerró la consulta sin un diagnóstico aprobado.\nEvidencia reunida: INC-1042, INC-1038, aks-readiness-probe.md#0, dns-coredns-fallas.md#0, cicd-pipeline-failures.md#0, keyvault-acceso-denegado.md#0, terraform-state-lock.md#0, aks-imagepullbackoff.md#0. Puede consultarse, pero no alcanzó para un diagnóstico aprobado.\n\nQué falta:\n- validación: hipótesis 1: afirma cambios o transiciones que su evidencia no dice (dejó)\n- validación: hipótesis 2: «Cuando una dependencia requerida no responde, la readiness probe falla según lo » afirma una causa como hecho; redactarla como probable",
+  "diagnostico": {
+   "tipo": "evidencia_insuficiente",
+   "causa": "cierre_del_supervisor",
+   "motivo": "el supervisor cerró la consulta sin un diagnóstico aprobado (El diagnóstico v3 fue rechazado por problemas de redacción de las hipótesis (afirmaciones presentadas como hechos cuando deben ser probables), y el analista ya alcanzó el máximo de intentos. La investigación v2 recabó evidencia sobre INC-1042 e INC-1038 con fragmentos de runbooks relevantes (similitud hasta 0.69), pero los rechazos no indican falta de evidencia sino de formulación correcta del a",
+   "fuentes": [],
+   "incidentes": [
+    "INC-1042",
+    "INC-1038"
+   ],
+   "investigacion_version": 2,
+   "diagnostico_version": 3,
+   "seleccion_por_defecto": false
+  },
+  "riesgo": {
+   "politica": "riesgo-v1",
+   "regla": "R1",
+   "nivel": "ninguno",
+   "requiere_aprobacion": false,
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "propuesta": null
+  },
+  "accion": {
+   "estado": "no_solicitada",
+   "motivo": "consulta de solo lectura: no pide acciones",
+   "efecto": null
+  }
+ },
+ "aprobacion": null,
+ "decision": null,
+ "error": {
+  "tipo": "WorkerInterrumpido",
+  "mensaje": "El worker que ejecutaba la tarea se detuvo antes de terminarla. No se reintenta automáticamente para no repetir solicitudes al modelo; crear una tarea nueva."
+ },
+ "recuperacion_pedida": false,
+ "esperando_desde": null,
+ "metricas": {
+  "espera_en_cola_ms": 47850.0,
+  "ejecucion_ms": 86898.0,
+  "espera_aprobacion_ms": null,
+  "espera_reanudacion_ms": null,
+  "total_ms": 134749.0,
+  "llamadas_llm": 16,
+  "tokens_entrada": 106246,
+  "tokens_salida": 8497,
+  "costo_estimado_usd": 0.148731,
+  "segmentos": [
+   {
+    "fase": "recuperacion",
+    "worker": "fa9164e3f71f-1-fffcb5",
+    "inicio": "2026-12-04T13:24:10.050Z",
+    "fin": "2026-12-04T13:25:36.948Z",
+    "duracion_ms": 86898.0,
+    "trace_id": "8c060da3dc98c012663dedfa55562132",
+    "llamadas_llm": 16,
+    "llamadas_por_agente": {
+     "investigador": 4,
+     "supervisor": 4,
+     "analista": 8
+    },
+    "errores_llm": 0,
+    "tokens_entrada": 106246,
+    "tokens_salida": 8497,
+    "costo_estimado_usd": 0.148731
+   }
+  ]
+ },
+ "transiciones": [
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T13:23:22.200Z",
+   "detalle": null
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T13:23:22.202Z",
+   "detalle": "fa9164e3f71f-1-7143e1"
+  },
+  {
+   "estado": "FAILED",
+   "en": "2026-12-04T13:24:08.316Z",
+   "detalle": "WorkerInterrumpido"
+  },
+  {
+   "estado": "PENDING",
+   "en": "2026-12-04T13:24:10.040Z",
+   "detalle": "recuperación desde el checkpoint"
+  },
+  {
+   "estado": "RUNNING",
+   "en": "2026-12-04T13:24:10.049Z",
+   "detalle": "fa9164e3f71f-1-fffcb5"
+  },
+  {
+   "estado": "DONE",
+   "en": "2026-12-04T13:25:36.949Z",
+   "detalle": "no_solicitada"
+  }
+ ]
+}
